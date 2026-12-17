@@ -1,0 +1,9 @@
+Déposez ici vos images du jeu, avec exactement ces noms :
+
+- boat.png    → le bateau qui avance (votre Cockpit.png : coque en bois, emblème flamme)
+- babord.png  → bouton pour tourner à GAUCHE (flèche gauche)
+- tribord.png → bouton pour tourner à DROITE (flèche droite)
+- frein.png   → bouton du frein (avec le F)
+
+Ces 4 fichiers sont chargés automatiquement pendant la course.
+Un fichier absent ? Le jeu affiche le dessin de secours correspondant.

@@ -1,0 +1,140 @@
+:root {
+  --bg: #1c1917;
+  --panel: #292018;
+  --wood: #78350f;
+  --orange: #ea580c;
+  --orange-light: #fb923c;
+  --cream: #fed7aa;
+  --metal: #9ca3af;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); overflow: hidden; }
+body { font-family: system-ui, sans-serif; color: var(--cream); }
+#app { height: 100%; display: flex; justify-content: center; }
+.page { width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; }
+
+/* ---------- boutons & panneaux ---------- */
+.btn {
+  display: block; width: 100%; padding: 14px; margin-top: 10px;
+  border-radius: 16px; border: 2px solid var(--metal);
+  background: linear-gradient(90deg, var(--orange), var(--orange-light));
+  color: var(--bg); font-weight: 900; font-size: 18px;
+  transition: transform 0.05s;
+}
+.btn:active { transform: scale(0.96); }
+.btn:disabled { background: #44403c; color: #a8a29e; }
+.btn.small { padding: 10px; font-size: 14px; background: var(--panel); color: var(--cream); border-color: var(--wood); }
+.panel {
+  background: var(--panel); border: 2px solid var(--wood);
+  border-radius: 16px; padding: 16px; margin: 16px;
+}
+.panel h2 { text-align: center; color: var(--orange-light); margin: 0 0 12px; }
+input[type="text"] {
+  width: 100%; padding: 12px; border-radius: 12px; text-align: center;
+  background: var(--bg); color: var(--cream); border: 2px solid var(--metal);
+  font-size: 18px; font-weight: 700; outline: none;
+}
+input[type="range"] { width: 100%; accent-color: var(--orange); }
+
+/* ---------- accueil ---------- */
+.home { justify-content: center; padding: 24px; }
+.home-title { text-align: center; }
+.home-title h1 {
+  color: var(--orange-light); background: var(--panel);
+  border: 2px solid var(--wood); border-radius: 16px;
+  padding: 12px 20px; position: relative; z-index: 2;
+}
+.lane { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; }
+.lane.center { background: repeating-linear-gradient(180deg, var(--orange-light) 0 14px, transparent 14px 26px); }
+.lane.side { background: repeating-linear-gradient(180deg, #3b82f6 0 14px, transparent 14px 26px); }
+
+/* ---------- lobby ---------- */
+.player-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg); border: 1px solid var(--wood);
+  border-radius: 12px; padding: 6px 10px; margin-top: 8px;
+}
+.player-row .tag {
+  font-size: 10px; font-weight: 900; border-radius: 999px; padding: 2px 8px; color: #fff;
+  background: #7c2d12;
+}
+.player-row .tag.captain { background: #166534; }
+.code-box { text-align: center; background: var(--bg); border: 2px solid var(--orange); border-radius: 12px; padding: 8px; }
+.code-box .big { font-size: 40px; font-weight: 900; letter-spacing: 8px; color: var(--orange-light); }
+.hint { font-size: 11px; text-align: center; color: #a8a29e; }
+
+/* ---------- grille de départ ---------- */
+.grid-top { text-align: center; padding: 6px 0; }
+.grid-top .go {
+  display: inline-block; padding: 2px 18px; border-radius: 12px;
+  background: var(--orange); color: var(--bg); font-size: 26px; font-weight: 900;
+}
+.grid {
+  position: relative; flex: 1; margin: 4px 12px; border: 2px solid var(--metal);
+  border-radius: 16px; overflow: hidden; background: #57534e;
+}
+.start-line {
+  position: absolute; left: 0; right: 0; top: 12%; height: 4px;
+  background: repeating-linear-gradient(90deg, #fff 0 12px, var(--bg) 12px 24px);
+}
+.slot {
+  position: absolute; border-radius: 10px;
+  border: 2px dashed rgba(255,255,255,0.5); background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: center;
+  color: rgba(255,255,255,0.6); font-size: 10px;
+}
+.slot.mine { border: 2px solid #4ade80; background: #166534; }
+.slot.taken { border: 2px solid #d6d3d1; background: transparent; }
+.slot .letters { font-weight: 900; color: #fff; font-size: 14px; }
+
+/* ---------- course ---------- */
+#race { position: relative; width: 100%; max-width: 480px; height: 100%; }
+#race-canvas { position: absolute; inset: 0; }
+.hud-top {
+  position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center;
+  gap: 8px; padding: 6px 10px; background: rgba(41,32,24,0.9); z-index: 5;
+  font-size: 12px; font-family: monospace;
+}
+.progress { flex: 1; height: 8px; border-radius: 999px; background: #0c0a09; overflow: hidden; }
+.progress > div { height: 100%; background: linear-gradient(90deg, var(--orange), #fbbf24); }
+.cockpit {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #3f2a18, var(--panel));
+  border-top: 3px solid var(--wood);
+}
+.cockpit .col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cockpit .label { font-size: 10px; font-weight: 900; color: var(--cream); }
+.round-btn {
+  width: 58px; height: 58px; border-radius: 50%;
+  border: 3px solid var(--metal);
+  background: radial-gradient(circle at 35% 30%, #a16207, #78350f);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--orange); font-weight: 900; font-size: 22px;
+  transition: transform 0.05s; touch-action: none;
+}
+.round-btn:active, .round-btn.pressed { background: #9a3412; transform: scale(0.94); filter: brightness(0.65); }
+.round-btn.brake { width: 48px; height: 48px; font-size: 20px; }
+.energy-bar {
+  width: 130px; height: 12px; border-radius: 999px; background: #0c0a09;
+  border: 2px solid var(--metal); overflow: hidden;
+}
+.energy-bar > div { height: 100%; background: linear-gradient(90deg, var(--orange), #fbbf24); }
+.boost-slider {
+  position: relative; width: 40px; height: 104px; border-radius: 999px;
+  background: #7c2d12; border: 3px solid var(--metal); overflow: hidden; touch-action: none;
+}
+.boost-slider .fill { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, var(--orange), #fb923c); }
+.boost-slider .knob {
+  position: absolute; left: 2px; right: 2px; height: 14px; border-radius: 6px;
+  background: #fff; border: 1px solid var(--metal);
+}
+.svg-gauge { display: block; }
+.countdown {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 110px; font-weight: 900; color: var(--orange-light); z-index: 6;
+}
+.result-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.result-row { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--wood); border-radius: 12px; padding: 8px 12px; }
+.result-row .rank { font-weight: 900; color: var(--orange-light); width: 26px; }
