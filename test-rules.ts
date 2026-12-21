@@ -1,6 +1,6 @@
 import {
   makeGrayLookup, terrainSpeed, aspirationGain, boostedSpeed, brakeSpeed,
-  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W,
+  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W, clampBoatX, BORDER_WORLD, boatHalfExtentX, boatsOverlap, wakeGain, BOAT_STERN, UNIT,
 } from "./shared/rules.ts";
 
 let failures = 0;
@@ -49,6 +49,33 @@ check("leader lent → gain réduit", aspirationGain(2, 0, 0, 10) < aspirationGa
 const eBase31 = aspirationGain(3, 0, 0, 60);
 const expected31 = ((4 - 3) ** 2) / 4; // 0.25
 check("dY = 3, dX = 0 → (4-3)²/4 = 0.25", Math.abs(eBase31 - expected31) < 1e-9, `(${eBase31})`);
+
+console.log("— Frein cumulatif (même boucle que le serveur) —");
+{
+  let sp = 25;
+  for (let i = 0; i < 40; i++) { const dt = 0.05; sp = Math.min(25, brakeSpeed(sp, dt)); } // 2 s à 20 Hz
+  check("frein maintenu 2 s : 25 → 16 px/s (−20 %/s cumulé)", Math.abs(sp - 16) < 1e-9, `(${sp})`);
+}
+
+console.log("— Bateau bloqué par les bordures (rectangle tourné) —");
+check("angle 0 → marge = bordure + extension réelle du collider", clampBoatX(0, 0) === BORDER_WORLD + boatHalfExtentX(0));
+const half50 = boatHalfExtentX(50);
+check("angle 50° → le coin du collider touche la bordure",
+  Math.abs(clampBoatX(0, 50) - (BORDER_WORLD + half50)) < 1e-9);
+check("le bateau ne pénètre jamais la bordure, même à 50°",
+  clampBoatX(0, 50) - half50 >= BORDER_WORLD - 1e-9);
+
+console.log("— Collision : collider = forme réelle du bateau (par axe) —");
+check("bateaux côte à côte qui se touchent → hit", boatsOverlap(0, 0, 0, 50, 0, 0) !== null);
+check("bateaux éloignés → pas de collision", boatsOverlap(0, 0, 0, 500, 0, 0) === null);
+check("chevauchement en profondeur → hit (jamais de superposition en Y)", boatsOverlap(0, 0, 0, 0, 150, 0) !== null);
+check("poussée latérale positive quand b est à droite",
+  (() => { const h = boatsOverlap(0, 0, 0, 50, 0, 0); return !!h && h.pushX > 0; })());
+
+console.log("— Aspiration : sillage depuis la poupe du leader —");
+check("au contact (centres à 208 px) → recharge > 0",
+  wakeGain(208, 0, 0, 25, 0, 0, 0) > 0); // dY poupe = (208-100)/50 = 2,16 → eBase ≈ 0,85
+check("trop loin (centres à 600 px) → 0", wakeGain(600, 0, 0, 25, 0, 0, 0) === 0);
 
 console.log("");
 if (failures === 0) console.log("✅ Toutes les règles du jeu sont vérifiées.");

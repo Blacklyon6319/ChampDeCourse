@@ -1,5 +1,5 @@
 import type { NetRoom } from "./net.js";
-import { SLOTS, MAX_PLAYERS } from "../../shared/rules.js";
+import { MAX_PLAYERS } from "../../shared/rules.js";
 
 const C = {
   panel: "#292018", wood: "#78350f", orange: "#ea580c",
@@ -34,7 +34,7 @@ export function mountPages(app: HTMLElement, room: NetRoom, onExit: () => void) 
 
   function render() {
     const phase: string = (room.state as any).phase;
-    if (phase === "race" || phase === "countdown") return; // géré par race.ts
+    if (phase === "race" || phase === "countdown" || phase === "grid") return; // géré par race.ts
     if (phase === currentPage) {
       updateDynamic();
       return;
@@ -43,7 +43,6 @@ export function mountPages(app: HTMLElement, room: NetRoom, onExit: () => void) 
     app.innerHTML = "";
     if (phase === "lobby") app.appendChild(renderLobby());
     if (phase === "settings") app.appendChild(renderSettings());
-    if (phase === "grid") app.appendChild(renderGrid());
     if (phase === "results") app.appendChild(renderResults());
     updateDynamic();
   }
@@ -51,6 +50,7 @@ export function mountPages(app: HTMLElement, room: NetRoom, onExit: () => void) 
   /** Met à jour les parties dynamiques sans tout reconstruire. */
   function updateDynamic() {
     const phase: string = (room.state as any).phase;
+    if (phase === "grid") return; // géré par mountGrid (race.ts)
     if (phase === "lobby") {
       const dyn = document.getElementById("dyn");
       if (!dyn) return;
@@ -62,33 +62,13 @@ export function mountPages(app: HTMLElement, room: NetRoom, onExit: () => void) 
         </div>`).join("")
         + `<div class="hint">En attente… (${players().length}/${MAX_PLAYERS})</div>`;
       (document.getElementById("btn-validate") as HTMLButtonElement)
-        .disabled = !isCaptain() || players().length < 2;
+        .disabled = !isCaptain(); // le Capitaine peut lancer même solo (test)
     }
     if (phase === "settings") {
       const st = room.state as any;
       const t = st.distance / st.avgSpeed;
       document.getElementById("est-time")!.textContent =
         t < 60 ? `${Math.round(t)} s` : `${Math.floor(t / 60)} min ${Math.round(t % 60)} s`;
-    }
-    if (phase === "grid") {
-      const grid = document.getElementById("grid-slots")!;
-      grid.querySelectorAll(".slot").forEach((s) => {
-        s.className = "slot";
-        (s as HTMLElement).textContent = String(Number((s as HTMLElement).dataset.slot) + 1);
-      });
-      players().forEach((p: any) => {
-        if (p.slot >= 0) {
-          const s = grid.querySelector(`[data-slot="${p.slot}"]`) as HTMLElement;
-          if (s) {
-            s.className = "slot " + (p.sessionId === room.sessionId ? "mine" : "taken");
-            s.innerHTML = `<span class="letters" style="color:${playerColors[p.colorIndex % 8]}">${p.letters}</span>`;
-          }
-        }
-      });
-      (document.getElementById("btn-launch") as HTMLButtonElement).disabled = !isCaptain();
-      const allPlaced = players().every((p: any) => p.slot >= 0);
-      document.getElementById("launch-hint")!.textContent =
-        allPlaced ? "Tout est prêt !" : "Chaque joueur doit choisir une place…";
     }
     if (phase === "results") {
       const dyn = document.getElementById("dyn");
@@ -162,35 +142,6 @@ export function mountPages(app: HTMLElement, room: NetRoom, onExit: () => void) 
       (page.querySelector("#btn-togrid") as HTMLButtonElement).disabled = true;
       dist.disabled = true; speed.disabled = true;
     }
-    return page;
-  }
-
-  // ---------- GRILLE DE DÉPART ----------
-  function renderGrid(): HTMLElement {
-    const page = el(`
-      <div class="page">
-        <div class="grid-top"><span class="go">GO</span></div>
-        <p class="hint" style="margin:4px 0">Touchez une place pour positionner votre bateau (places exclusives)</p>
-        <div class="grid" id="grid-slots">
-          <div class="start-line"></div>
-        </div>
-        <div style="padding:8px 12px">
-          <p class="hint" id="launch-hint"></p>
-          <button class="btn" id="btn-launch" disabled>Lancer la course</button>
-        </div>
-      </div>`);
-    const grid = page.querySelector("#grid-slots") as HTMLElement;
-    for (let slot = 0; slot < SLOTS; slot++) {
-      const col = slot % 8, row = Math.floor(slot / 8);
-      const s = document.createElement("button");
-      s.className = "slot";
-      s.dataset.slot = String(slot);
-      s.style.cssText = `left:${1.5 + col * 12.4}%;top:${row === 0 ? "22%" : "62%"};width:11.4%;height:20%;`;
-      s.textContent = String(slot + 1);
-      s.onclick = () => room.send("takeSlot", slot);
-      grid.appendChild(s);
-    }
-    (page.querySelector("#btn-launch") as HTMLElement).onclick = () => room.send("startRace");
     return page;
   }
 

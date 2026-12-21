@@ -3,7 +3,8 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, GAIN_MAX, CONSUME_MAX, BOOST_POWER_MAX,
   RUDDER_MAX, RUDDER_SPEED, RUDDER_TURN_GAIN, BOAT_MAX_ANGLE,
   MAX_PLAYERS, SLOTS,
-  makeGrayLookup, terrainSpeed, aspirationGain, boostedSpeed, brakeSpeed,
+  makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX,
+  SPEED_SAMPLE_DY, boatsOverlap, wakeGain,
 } from "../../shared/rules.js";
 import { RaceState, PlayerState } from "./state.js";
 
@@ -50,10 +51,17 @@ export class RaceRoom extends Room<RaceState> {
         }
       }
       p.slot = slot;
+      p.validated = false; // changer de place annule la validation
       // position de départ : 8 colonnes, 2 lignes
       const col = slot % 8, row = Math.floor(slot / 8);
       p.x = (col + 0.5) * (WORLD_W / 8);
       p.y = row * (UNIT * 4); // ligne 2 derrière la ligne 1
+    });
+
+    this.onMessage("validateSlot", (client) => {
+      const p = this.state.players.get(client.sessionId);
+      if (!p || this.state.phase !== "grid" || p.slot < 0) return;
+      p.validated = true; // le bateau + nom deviennent visibles de tous
     });
 
     this.onMessage("setSettings", (client, s: { distance?: number; avgSpeed?: number }) => {
@@ -79,7 +87,7 @@ export class RaceRoom extends Room<RaceState> {
       const p = this.state.players.get(client.sessionId);
       if (!p?.isCaptain || this.state.phase !== "grid") return;
       for (const pl of this.state.players.values()) {
-        if (pl.slot < 0) return; // tout le monde doit être placé
+        if (pl.slot < 0 || !pl.validated) return; // tout le monde doit être placé ET validé
       }
       this.state.phase = "countdown";
       this.state.countdown = COUNTDOWN_S;
@@ -103,7 +111,7 @@ export class RaceRoom extends Room<RaceState> {
       if (!p?.isCaptain) return;
       // retour aux paramètres pour rejouer avec la même équipe
       for (const pl of this.state.players.values()) {
-        pl.slot = -1; pl.finished = -1; pl.y = 0; pl.rudder = 0; pl.angle = 0;
+        pl.slot = -1; pl.validated = false; pl.finished = -1; pl.y = 0; pl.rudder = 0; pl.angle = 0;
         pl.energy = ENERGY_MAX * 0.4; pl.speed = 0; pl.brake = false; pl.boost = 0;
       }
       this.state.raceTime = 0;
@@ -144,9 +152,13 @@ export class RaceRoom extends Room<RaceState> {
         p.angle = Math.max(-BOAT_MAX_ANGLE, Math.min(BOAT_MAX_ANGLE,
           p.angle + p.rudder * RUDDER_TURN_GAIN * dt));
 
-        // --- vitesse
-        const gray = this.grayAt(p.x, p.y);
-        let v = terrainSpeed(gray, this.state.avgSpeed);
+        // --- vitesse : état PERSISTANT avec inertie vers la vitesse du terrain ---
+        // (comme un rigidbody : p.speed évolue, le terrain la tire doucement)
+        const gray = this.grayAt(p.x, p.y + SPEED_SAMPLE_DY); // échantillon au CENTRE du bateau
+        const vT = terrainSpeed(gray, this.state.avgSpeed);
+        // frein actif : on ignore l'inertie du terrain, la vitesse décroît vraiment (-20 %/s)
+        let v = inp.brake ? p.speed
+          : p.speed > 0 ? p.speed + (vT - p.speed) * Math.min(1, 3 * dt) : vT;
 
         // --- boost (consomme l'énergie)
         const wanted = inp.boost * CONSUME_MAX * dt;
@@ -155,22 +167,29 @@ export class RaceRoom extends Room<RaceState> {
         const boostPower = dt > 0 ? (used / dt) / CONSUME_MAX * BOOST_POWER_MAX : 0;
         if (boostPower > 0) v = boostedSpeed(boostPower, v);
 
-        // --- frein
+        // --- frein : -20 %/s cumulatif sur la vitesse persistante ---
         if (inp.brake) v = brakeSpeed(v, dt);
 
         p.speed = v;
         p.y += v * dt;
-        p.x += v * dt * Math.sin((p.angle * Math.PI) / 180);
-        p.x = Math.max(UNIT, Math.min(WORLD_W - UNIT, p.x));
+        // --- déplacement en X : INTERDIT si le collider pénétrerait dans la zone de bordure ---
+        // (test à chaque tick avec l'extension réelle du collider tourné)
+        const lim = BORDER_WORLD + boatHalfExtentX(p.angle);
+        // console.log(`tick x=${p.x.toFixed(1)} lim=${lim.toFixed(1)} nx=${(p.x + v * dt * Math.sin(p.angle * Math.PI / 180)).toFixed(1)}`); // décommenter pour tracer (log serveur)
+        const s = Math.sin((p.angle * Math.PI) / 180);
+        const nx = p.x + v * dt * s;
+        // déplacement X clampé entre les limites : jamais de blocage brutal, contact franc
+        // avec la bordure (pas de téléportation : nx ne peut dépasser la limite que d'un pas)
+        if (s > 0) p.x = Math.min(nx, WORLD_W - lim);
+        else if (s < 0) p.x = Math.max(nx, lim);
+        p.x = clampBoatX(p.x, p.angle); // sécurité anti-pénétration (collisions, etc.)
 
         // --- aspiration : somme des gains de tous les bateaux devant
+        // (sillage mesuré depuis la POUPE du leader : la recharge marche au contact)
         let gain = 0;
         for (const lead of players) {
           if (lead === p || lead.finished >= 0) continue;
-          const dY = (lead.y - p.y) / UNIT;
-          if (dY <= 0 || dY > 4) continue;
-          const dX = (lead.x - p.x) / UNIT;
-          gain += aspirationGain(dY, dX, lead.angle - p.angle, lead.speed);
+          gain += wakeGain(lead.y, lead.x, lead.angle, lead.speed, p.y, p.x, p.angle);
         }
         // gain ∈ [0,1] : 1 = récupération maximale (GAIN_MAX unités/s)
         gain = Math.min(1, Math.max(0, gain));
@@ -183,29 +202,29 @@ export class RaceRoom extends Room<RaceState> {
         }
       }
 
-      // --- collisions : les bateaux qui se touchent se bloquent
+      // --- collisions : collider = FORME RÉELLE du bateau (SAT polygone), séparation douce ---
       for (let i = 0; i < players.length; i++) {
         for (let j = i + 1; j < players.length; j++) {
           const a = players[i], b = players[j];
           if (a.finished >= 0 || b.finished >= 0) continue;
-          // rayons de collision alignés sur la taille réelle du bateau
-          // (largeur ≈ 1,8 unité, longueur = 2 unités)
-          const MIN_DX = 1.8 * UNIT, MIN_DY = 2 * UNIT;
-          const dx = b.x - a.x, dy = b.y - a.y;
-          if (Math.abs(dx) < MIN_DX && Math.abs(dy) < MIN_DY) {
-            // repoussement latéral de moitié chacun
-            const dir = dx === 0 ? 1 : Math.sign(dx);
-            const push = (MIN_DX - Math.abs(dx)) / 2;
-            a.x -= dir * push; b.x += dir * push;
-            // blocage vertical : le suiveur ne peut pas traverser
-            const front = a.y > b.y ? a : b;
-            const back = front === a ? b : a;
-            if (front.y - back.y < MIN_DY && front.y > back.y) {
-              back.y = front.y - MIN_DY;
-            }
-            const clamp = (v: number) => Math.max(UNIT, Math.min(WORLD_W - UNIT, v));
-            a.x = clamp(a.x); b.x = clamp(b.x);
+          const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
+          if (!hit) continue;
+          // Réponse façon rigidbody (Unity) :
+          // 1) VITESSE : le suiveur est plafonné sous celle du devant (état persistant) → il glisse derrière
+          // 2) POSITION : petite correction UNIQUEMENT sur l'axe de plus faible pénétration,
+          //    plafonnée → jamais de grand déplacement d'un tick à l'autre (plus de sauts)
+          const front = a.y > b.y ? a : b;
+          const back = front === a ? b : a;
+          if (back.speed > front.speed) back.speed = Math.max(front.speed + 5, back.speed - 80 * dt);
+          const penX = 2 * Math.abs(hit.pushX), penY = 2 * Math.abs(hit.pushY);
+          const K = 0.5;
+          if (penY <= penX) {
+            back.y -= Math.min(penY, 6) * K; // frontale : seul le suiveur recule
+          } else {
+            const px = Math.max(-4, Math.min(4, hit.pushX)); // latérale, plafonnée à 4 px
+            a.x -= px * K; b.x += px * K;
           }
+          a.x = clampBoatX(a.x, a.angle); b.x = clampBoatX(b.x, b.angle);
         }
       }
 

@@ -99,12 +99,19 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--orange), #fbbf24); }
 .cockpit {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: flex; justify-content: space-between; align-items: flex-end;
-  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+  /* hauteur posée par JS = DESIGN.cockpit.hauteur × échelle.
+     Le dégradé marron ci-dessous n'est qu'un REPLI si Cockpit.png est absent
+     (JS passe alors background:none dès que l'image est chargée). */
   background: linear-gradient(180deg, #3f2a18, var(--panel));
   border-top: 3px solid var(--wood);
+  overflow: hidden;
 }
-.cockpit .col { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+#cockpit-bg { position: absolute; z-index: 0; pointer-events: none; }
+.cockpit .ctl {
+  position: absolute; z-index: 1; /* au-dessus du fond */
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.gauge-box { position: relative; }
 .cockpit .label { font-size: 10px; font-weight: 900; color: var(--cream); }
 .round-btn {
   width: 58px; height: 58px; border-radius: 50%;
@@ -116,11 +123,10 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 }
 .round-btn:active, .round-btn.pressed { background: #9a3412; transform: scale(0.94); filter: brightness(0.65); }
 .round-btn.brake { width: 48px; height: 48px; font-size: 20px; }
-.energy-bar {
-  width: 130px; height: 12px; border-radius: 999px; background: #0c0a09;
-  border: 2px solid var(--metal); overflow: hidden;
-}
-.energy-bar > div { height: 100%; background: linear-gradient(90deg, var(--orange), #fbbf24); }
+/* jauge d'énergie 100 % vectorielle : cadre CSS toujours visible,
+   intérieur rempli d'une couleur unie (DESIGN.jauge.couleur), de gauche à droite */
+.jauge { position: relative; overflow: hidden; background: #0c0a09; border: 2px solid var(--metal); border-radius: 8px; }
+.jauge .jauge-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 40%; background: var(--orange); }
 .boost-slider {
   position: relative; width: 40px; height: 104px; border-radius: 999px;
   background: #7c2d12; border: 3px solid var(--metal); overflow: hidden; touch-action: none;
@@ -131,6 +137,13 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
   background: #fff; border: 1px solid var(--metal);
 }
 .svg-gauge { display: block; }
+/* ---------- grille de départ (scène Phaser) : panneau EN HAUT, semi-transparent,
+   pour laisser voir le terrain ; la grille + ligne de départ sont en bas ---------- */
+.grid-overlay {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 5;
+  display: flex; justify-content: center;
+  padding-top: calc(8px + env(safe-area-inset-top));
+}
 .countdown {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-size: 110px; font-weight: 900; color: var(--orange-light); z-index: 6;

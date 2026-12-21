@@ -5,7 +5,8 @@ export class PlayerState extends Schema {
   @type("string") name = "";
   @type("string") letters = "";
   @type("number") colorIndex = 0;
-  @type("number") slot = -1;     // place sur la grille de départ (-1 = pas placé)
+  @type("number") slot = -1;     // place sur la grille de départ (-1 = pas placée)
+  @type("boolean") validated = false; // place validée : le bateau + nom sont visibles de tous
   @type("boolean") isCaptain = false;
   // état de course (positions monde) :
   @type("number") x = 0;

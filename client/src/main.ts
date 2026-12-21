@@ -1,6 +1,6 @@
 import { createGame, joinByCode, generateCode } from "./net.js";
 import { mountHome, mountPages } from "./pages.js";
-import { mountRace } from "./race.js";
+import { mountRace, mountGrid, mountDesignPreview } from "./race.js";
 
 const app = document.getElementById("app")!;
 
@@ -17,9 +17,16 @@ async function goToGame(promise: Promise<any>) {
   try {
     const room = await promise;
     room.onLeave(() => showHome());
-    let inRace = false;
+    let inRace = false, inGrid = false;
     room.onStateChange(() => {
       const phase = (room.state as any).phase;
+      if (phase === "grid" && !inGrid) {
+        inGrid = true;
+        setScreen(mountGrid(app, room)); // grille Phaser, sans cockpit
+      } else if (phase !== "grid" && inGrid) {
+        inGrid = false;
+        setScreen(null);
+      }
       if ((phase === "race" || phase === "countdown") && !inRace) {
         inRace = true;
         setScreen(mountRace(app, room));
@@ -54,4 +61,9 @@ function showHome() {
   });
 }
 
-showHome();
+// ?design dans l'URL → aperçu design hors ligne (pas de serveur requis)
+if (new URLSearchParams(window.location.search).has("design")) {
+  setScreen(mountDesignPreview(app));
+} else {
+  showHome();
+}
