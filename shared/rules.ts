@@ -58,24 +58,47 @@ export function boatHalfExtentY(angleDeg: number): number {
   return m;
 }
 
+/** Polygone du collider tourné de angDeg et translaté au centre (cx, cy), en coordonnées MONDE. */
+function colliderWorld(cx: number, cy: number, angDeg: number): Array<[number, number]> {
+  const a = (angDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return COLLIDER_SCALED.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+}
+
 /**
- * Test de chevauchement + correction PAR AXE entre deux bateaux (collider réel tourné).
- * Contrairement au SAT "axe min", la correction verticale est toujours appliquée quand
- * les bateaux se suivent : ils ne peuvent jamais se superposer en profondeur.
- * Renvoie les poussées à appliquer (a reçoit -push, b reçoit +push), ou null.
+ * Test de chevauchement par SAT (théorème des axes séparateurs) entre deux bateaux
+ * (colliders polygonaux convexes tournés). On projette les deux polygones sur la normale
+ * de CHAQUE arête des deux polygones : si un seul axe sépare les projections, pas de collision.
+ * Sinon renvoie le MTV (vecteur de pénétration minimale) : a reçoit -push, b reçoit +push.
  */
 export function boatsOverlap(
   ax: number, ay: number, aAng: number,
   bx: number, by: number, bAng: number
 ): { pushX: number; pushY: number } | null {
-  const dx = bx - ax, dy = by - ay;
-  const ex = boatHalfExtentX(aAng) + boatHalfExtentX(bAng);
-  const ey = boatHalfExtentY(aAng) + boatHalfExtentY(bAng);
-  if (Math.abs(dx) >= ex || Math.abs(dy) >= ey) return null;
-  return {
-    pushX: ((ex - Math.abs(dx)) / 2) * (dx === 0 ? 1 : Math.sign(dx)),
-    pushY: ((ey - Math.abs(dy)) / 2) * (dy === 0 ? 1 : Math.sign(dy)),
-  };
+  const A = colliderWorld(ax, ay, aAng);
+  const B = colliderWorld(bx, by, bAng);
+  let minOverlap = Infinity, mtvX = 0, mtvY = 0;
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length];
+      // normale unitaire de l'arête = axe testé
+      let nx = -(y2 - y1), ny = x2 - x1;
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len; ny /= len;
+      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+      for (const [x, y] of A) { const d = x * nx + y * ny; if (d < minA) minA = d; if (d > maxA) maxA = d; }
+      for (const [x, y] of B) { const d = x * nx + y * ny; if (d < minB) minB = d; if (d > maxB) maxB = d; }
+      if (maxA < minB || maxB < minA) return null; // axe séparateur trouvé → pas de collision
+      const overlap = Math.min(maxA - minB, maxB - minA);
+      if (overlap < minOverlap) {
+        minOverlap = overlap;
+        // orienter le MTV de A vers B
+        const dir = ((minA + maxA) / 2) <= ((minB + maxB) / 2) ? 1 : -1;
+        mtvX = nx * overlap * dir;
+        mtvY = ny * overlap * dir;
+      }
+    }
+  }
+  return { pushX: mtvX, pushY: mtvY };
 }
 
 export const BOAT_STERN = 100; // distance centre → poupe du bateau (px MONDE, bateau visuel 100×200 monde)

@@ -4,7 +4,7 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, makeGrayLookup, terrainSpeed,
   brakeSpeed, boostedSpeed, RUDDER_MAX, RUDDER_SPEED,
   RUDDER_TURN_GAIN, BOAT_MAX_ANGLE, CONSUME_MAX, BOOST_POWER_MAX, clampBoatX,
-  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, COLLIDER_SCALED, type NoiseParams,
+  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, COLLIDER_SCALED, type NoiseParams,
 } from "../../shared/rules.js";
 
 // =====================================================================
@@ -931,10 +931,9 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           for (let j = i + 1; j < all.length; j++) {
             const a = all[i], b = all[j];
             const dx = b.x - a.x, dy = b.y - a.y;
-            const gapX = Math.abs(dx) - (boatHalfExtentX(a.angle) + boatHalfExtentX(b.angle));
-            const gapY = Math.abs(dy) - (boatHalfExtentY(a.angle) + boatHalfExtentY(b.angle));
-            const hit = gapX < 0 && gapY < 0;
-            lines.push(`${a.letters}-${b.letters}: d=${Math.hypot(dx, dy).toFixed(0)} gapX=${gapX.toFixed(1)} gapY=${gapY.toFixed(1)}${hit ? " CONTACT" : ""}`);
+            const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
+            lines.push(`${a.letters}-${b.letters}: d=${Math.hypot(dx, dy).toFixed(0)}` +
+              (hit ? ` MTV=(${hit.pushX.toFixed(1)},${hit.pushY.toFixed(1)}) CONTACT` : " libre"));
           }
         }
         this.debugPairs.setText(lines.length ? lines.join("\n") : "un seul bateau");
