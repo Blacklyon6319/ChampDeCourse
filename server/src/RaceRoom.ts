@@ -209,15 +209,9 @@ export class RaceRoom extends Room<RaceState> {
           if (a.finished >= 0 || b.finished >= 0) continue;
           const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
           if (!hit) continue;
-          // Réponse façon rigidbody :
-          // 1) VITESSE : le suiveur est plafonné sous celle du devant (état persistant) → il glisse derrière
-          const front = a.y > b.y ? a : b;
-          const back = front === a ? b : a;
-          if (back.speed > front.speed) back.speed = Math.max(front.speed + 5, back.speed - 80 * dt);
-          // 2) POSITION : MTV pur de SAT.js, réparti moitié-moitié, plafonné à 6 px/tick
-          //    (séparation exacte sur l'axe de pénétration minimale → jamais de sauts)
-          const mx = Math.max(-6, Math.min(6, hit.pushX));
-          const my = Math.max(-6, Math.min(6, hit.pushY));
+          // Réponse : on ne touche PAS aux vitesses (test) ; séparation = MTV pur SAT.js
+          // réparti moitié-moitié, sans plafonnement
+          const mx = hit.pushX, my = hit.pushY;
           a.x -= mx * 0.5; a.y -= my * 0.5;
           b.x += mx * 0.5; b.y += my * 0.5;
           a.x = clampBoatX(a.x, a.angle); b.x = clampBoatX(b.x, b.angle);
