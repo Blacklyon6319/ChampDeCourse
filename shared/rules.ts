@@ -58,47 +58,29 @@ export function boatHalfExtentY(angleDeg: number): number {
   return m;
 }
 
-/** Polygone du collider tourné de angDeg et translaté au centre (cx, cy), en coordonnées MONDE. */
-function colliderWorld(cx: number, cy: number, angDeg: number): Array<[number, number]> {
+import * as SAT from "sat";
+
+/** Polygone SAT.js du collider tourné de angDeg et translaté au centre (cx, cy), en MONDE. */
+function colliderPoly(cx: number, cy: number, angDeg: number): SAT.Polygon {
   const a = (angDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-  return COLLIDER_SCALED.map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+  const pts = COLLIDER_SCALED.map(([x, y]) =>
+    new SAT.Vector(cx + x * c - y * s, cy + x * s + y * c));
+  return new SAT.Polygon(new SAT.Vector(0, 0), pts);
 }
 
 /**
- * Test de chevauchement par SAT (théorème des axes séparateurs) entre deux bateaux
- * (colliders polygonaux convexes tournés). On projette les deux polygones sur la normale
- * de CHAQUE arête des deux polygones : si un seul axe sépare les projections, pas de collision.
- * Sinon renvoie le MTV (vecteur de pénétration minimale) : a reçoit -push, b reçoit +push.
+ * Test de chevauchement entre deux bateaux via SAT.js (théorème des axes séparateurs
+ * sur les polygones réels tournés). Renvoie le MTV (overlapV, de a vers b) :
+ * a reçoit -push, b reçoit +push. null si pas de collision.
  */
 export function boatsOverlap(
   ax: number, ay: number, aAng: number,
   bx: number, by: number, bAng: number
 ): { pushX: number; pushY: number } | null {
-  const A = colliderWorld(ax, ay, aAng);
-  const B = colliderWorld(bx, by, bAng);
-  let minOverlap = Infinity, mtvX = 0, mtvY = 0;
-  for (const P of [A, B]) {
-    for (let i = 0; i < P.length; i++) {
-      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length];
-      // normale unitaire de l'arête = axe testé
-      let nx = -(y2 - y1), ny = x2 - x1;
-      const len = Math.hypot(nx, ny) || 1;
-      nx /= len; ny /= len;
-      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
-      for (const [x, y] of A) { const d = x * nx + y * ny; if (d < minA) minA = d; if (d > maxA) maxA = d; }
-      for (const [x, y] of B) { const d = x * nx + y * ny; if (d < minB) minB = d; if (d > maxB) maxB = d; }
-      if (maxA < minB || maxB < minA) return null; // axe séparateur trouvé → pas de collision
-      const overlap = Math.min(maxA - minB, maxB - minA);
-      if (overlap < minOverlap) {
-        minOverlap = overlap;
-        // orienter le MTV de A vers B
-        const dir = ((minA + maxA) / 2) <= ((minB + maxB) / 2) ? 1 : -1;
-        mtvX = nx * overlap * dir;
-        mtvY = ny * overlap * dir;
-      }
-    }
-  }
-  return { pushX: mtvX, pushY: mtvY };
+  const resp = new SAT.Response();
+  const hit = SAT.testPolygonPolygon(colliderPoly(ax, ay, aAng), colliderPoly(bx, by, bAng), resp);
+  if (!hit) return null;
+  return { pushX: resp.overlapV.x, pushY: resp.overlapV.y };
 }
 
 export const BOAT_STERN = 100; // distance centre → poupe du bateau (px MONDE, bateau visuel 100×200 monde)
