@@ -869,9 +869,9 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
             c.x = tx;
             c.y = ty;
           } else {
-            // autres bateaux : lissage, absorbe les corrections de collision → plus de sauts
-            c.x += (tx - c.x) * 0.25;
-            c.y += (ty - c.y) * 0.25;
+            // autres bateaux : lissage vers la position serveur (réduit le retard visuel)
+            c.x += (tx - c.x) * 0.5;
+            c.y += (ty - c.y) * 0.5;
           }
           c.setRotation(Phaser.Math.DegToRad(p.angle));
           // debug (touche B) : collider + test de bordure, comme RaceRoom.ts:173-179

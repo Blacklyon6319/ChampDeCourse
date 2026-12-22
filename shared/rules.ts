@@ -212,9 +212,10 @@ export function aspirationGain(
   dY: number, dX: number,
   angleDiffDeg: number, leaderSpeed: number
 ): number {
-  if (dY <= 0 || dY > ASPIRATION_DY_MAX) return 0;
-  const eBase = dY > 2
-    ? ((4 - dY) * (4 - dY)) / 4 - dX * dX
+  if (dY > ASPIRATION_DY_MAX) return 0;
+  // collé derrière le leader (dY <= 0, légère pénétration incluse) → gain maximal
+  const eBase = dY <= 0 ? 1
+    : dY > 2 ? ((4 - dY) * (4 - dY)) / 4 - dX * dX
     : dY / 2 - dX * dX;
   if (eBase <= 0) return 0;
   const a = Math.abs(angleDiffDeg) * Math.PI / 180;

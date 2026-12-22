@@ -1,6 +1,6 @@
 import {
   makeGrayLookup, terrainSpeed, aspirationGain, boostedSpeed, brakeSpeed,
-  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W, clampBoatX, BORDER_WORLD, boatHalfExtentX, boatsOverlap, wakeGain, BOAT_STERN, UNIT,
+  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W, clampBoatX, BORDER_WORLD, boatHalfExtentX, boatsOverlap, wakeGain, BOAT_STERN, UNIT, V_MAX_ASPI,
 } from "./shared/rules.ts";
 
 let failures = 0;
@@ -41,7 +41,7 @@ check("frein : -20 % en 1 s", Math.abs(vBraked - 80) < 1e-9, `(${vBraked})`);
 
 console.log("— Aspiration —");
 check("dY > 4 → gain nul", aspirationGain(4.5, 0, 0, 50) === 0);
-check("derrière (dY < 0) → gain nul", aspirationGain(-1, 0, 0, 50) === 0);
+check("collé derrière (dY <= 0) → eBase max (v max)", aspirationGain(-1, 0, 0, V_MAX_ASPI) === 1);
 check("dY = 2, dX = 0 → E_base = 1", Math.abs(aspirationGain(2, 0, 0, 60) - 1) < 1e-9);
 check("dX grandit → gain chute", aspirationGain(2, 1.5, 0, 60) < aspirationGain(2, 0.5, 0, 60));
 check("angle 90° → gain nul", aspirationGain(2, 0, 90, 60) === 0);
