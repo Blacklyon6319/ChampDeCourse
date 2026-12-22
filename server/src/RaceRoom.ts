@@ -3,7 +3,7 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, GAIN_MAX, CONSUME_MAX, BOOST_POWER_MAX,
   RUDDER_MAX, RUDDER_SPEED, RUDDER_TURN_GAIN, BOAT_MAX_ANGLE,
   MAX_PLAYERS, SLOTS,
-  makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY,
+  makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX,
   SPEED_SAMPLE_DY, boatsOverlap, wakeGain,
 } from "../../shared/rules.js";
 import { RaceState, PlayerState } from "./state.js";
@@ -209,25 +209,17 @@ export class RaceRoom extends Room<RaceState> {
           if (a.finished >= 0 || b.finished >= 0) continue;
           const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
           if (!hit) continue;
-          // Réponse façon rigidbody (Unity) :
+          // Réponse façon rigidbody :
           // 1) VITESSE : le suiveur est plafonné sous celle du devant (état persistant) → il glisse derrière
-          // 2) POSITION : correction selon la DIRECTION centre-à-centre (|dy| vs |dx|),
-          //    plafonnée → jamais de grand déplacement d'un tick à l'autre (plus de sauts)
           const front = a.y > b.y ? a : b;
           const back = front === a ? b : a;
           if (back.speed > front.speed) back.speed = Math.max(front.speed + 5, back.speed - 80 * dt);
-          const dx = b.x - a.x, dy = b.y - a.y;
-          const K = 0.5;
-          if (Math.abs(dy) >= Math.abs(dx)) {
-            // frontale (l'un derrière l'autre) : séparation en Y, seul le suiveur recule
-            const penY = (boatHalfExtentY(a.angle) + boatHalfExtentY(b.angle)) - Math.abs(dy);
-            back.y -= Math.max(0, Math.min(penY, 6)) * K;
-          } else {
-            // latérale : séparation en X, répartie sur les deux bateaux, plafonnée à 4 px
-            const penX = (boatHalfExtentX(a.angle) + boatHalfExtentX(b.angle)) - Math.abs(dx);
-            const px = Math.max(-4, Math.min(4, Math.sign(dx || 1) * Math.max(0, penX)));
-            a.x -= px * K; b.x += px * K;
-          }
+          // 2) POSITION : MTV pur de SAT.js, réparti moitié-moitié, plafonné à 6 px/tick
+          //    (séparation exacte sur l'axe de pénétration minimale → jamais de sauts)
+          const mx = Math.max(-6, Math.min(6, hit.pushX));
+          const my = Math.max(-6, Math.min(6, hit.pushY));
+          a.x -= mx * 0.5; a.y -= my * 0.5;
+          b.x += mx * 0.5; b.y += my * 0.5;
           a.x = clampBoatX(a.x, a.angle); b.x = clampBoatX(b.x, b.angle);
         }
       }
