@@ -204,42 +204,45 @@ export class RaceRoom extends Room<RaceState> {
         }
       }
 
-      // --- collisions : collider = FORME RÉELLE du bateau (SAT polygone), séparation douce ---
+      // --- 1) DÉTECTION contact (SAT) + PAUSE : tant que deux bateaux se touchent, on annule
+      // le déplacement Y du tick (fige la course) — AVANT les corrections, sinon la pause
+      // annulerait la séparation et le contact ne se résoudrait jamais
       let anyContact = false;
+      for (let i = 0; i < players.length && !anyContact; i++) {
+        for (let j = i + 1; j < players.length; j++) {
+          const a = players[i], b = players[j];
+          if (a.finished >= 0 || b.finished >= 0) continue;
+          if (boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle)) { anyContact = true; break; }
+        }
+      }
+      this.state.contact = anyContact;
+      if (anyContact) for (const p of players) p.y = yPrev.get(p.sessionId) ?? p.y;
+
+      // --- 2) RÉPONSE collision (après la pause, donc non annulée) : séparation douce ---
       for (let i = 0; i < players.length; i++) {
         for (let j = i + 1; j < players.length; j++) {
           const a = players[i], b = players[j];
           if (a.finished >= 0 || b.finished >= 0) continue;
           const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
           if (!hit) continue;
-          anyContact = true;
-          // Réponse façon rigidbody (Unity) :
-          // 1) VITESSE : le suiveur est plafonné sous celle du devant (état persistant) → il glisse derrière
-          // 2) POSITION : correction selon la DIRECTION centre-à-centre (|dy| vs |dx|),
-          //    plafonnée → jamais de grand déplacement d'un tick à l'autre (plus de sauts)
+          // 1) VITESSE : le suiveur est plafonné sous celle du devant → il glisse derrière
           const front = a.y > b.y ? a : b;
           const back = front === a ? b : a;
           if (back.speed > front.speed) back.speed = Math.max(front.speed + 5, back.speed - 80 * dt);
+          // 2) POSITION : correction selon la DIRECTION centre-à-centre, plafonnée (pas de sauts)
           const dx = b.x - a.x, dy = b.y - a.y;
           const K = 0.5;
           if (Math.abs(dy) >= Math.abs(dx)) {
-            // frontale (l'un derrière l'autre) : séparation en Y, seul le suiveur recule
             const penY = (boatHalfExtentY(a.angle) + boatHalfExtentY(b.angle)) - Math.abs(dy);
-            back.y -= Math.max(0, Math.min(penY, 6)) * K;
+            back.y -= Math.max(0, Math.min(penY, 6)) * K; // frontale : seul le suiveur recule
           } else {
-            // latérale : séparation en X, répartie sur les deux bateaux, plafonnée à 4 px
             const penX = (boatHalfExtentX(a.angle) + boatHalfExtentX(b.angle)) - Math.abs(dx);
             const px = Math.max(-4, Math.min(4, Math.sign(dx || 1) * Math.max(0, penX)));
-            a.x -= px * K; b.x += px * K;
+            a.x -= px * K; b.x += px * K; // latérale, plafonnée à 4 px
           }
           a.x = clampBoatX(a.x, a.angle); b.x = clampBoatX(b.x, b.angle);
         }
       }
-
-      // --- voyant contact + PAUSE : tant que deux bateaux se touchent, on annule le
-      // déplacement du tick (les bateaux restent figés, la séparation continue de jouer)
-      this.state.contact = anyContact;
-      if (anyContact) for (const p of players) p.y = yPrev.get(p.sessionId) ?? p.y;
 
       // --- fin de course : tout le monde a fini (ou timeout)
       const all = [...this.state.players.values()];
