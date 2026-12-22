@@ -58,7 +58,9 @@ export function boatHalfExtentY(angleDeg: number): number {
   return m;
 }
 
-import * as SAT from "sat";
+// sat est un module CJS/UMD : en ESM, l'API est sous .default
+import SATDefault from "sat";
+const SAT: typeof SATDefault = (SATDefault as any).default ?? SATDefault;
 
 /** Polygone SAT.js du collider tourné de angDeg et translaté au centre (cx, cy), en MONDE. */
 function colliderPoly(cx: number, cy: number, angDeg: number): SAT.Polygon {
