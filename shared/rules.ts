@@ -86,12 +86,15 @@ export function boatsOverlap(
 }
 
 export const BOAT_STERN = 100; // distance centre → poupe du bateau (px MONDE, bateau visuel 100×200 monde)
+export const BOAT_LENGTH = 200; // longueur du bateau (px MONDE)
 
 /** Gain d'aspiration du bateau p derrière le leader : sillage mesuré depuis la POUPE du leader. */
 export function wakeGain(
   leadY: number, leadX: number, leadAngle: number, leadSpeed: number,
   pY: number, pX: number, pAngle: number
 ): number {
+  // trop éloignés (plus de 2 longueurs de bateau, centre à centre) → pas d'aspiration
+  if (Math.hypot(leadX - pX, leadY - pY) > 2 * BOAT_LENGTH) return 0;
   const dY = (leadY - BOAT_STERN - pY) / UNIT; // dY = 0 à la poupe du leader
   const dX = (leadX - pX) / UNIT;
   return aspirationGain(dY, dX, leadAngle - pAngle, leadSpeed);

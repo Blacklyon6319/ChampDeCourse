@@ -75,7 +75,9 @@ check("poussée latérale positive quand b est à droite",
 console.log("— Aspiration : sillage depuis la poupe du leader —");
 check("au contact (centres à 208 px) → recharge > 0",
   wakeGain(208, 0, 0, 25, 0, 0, 0) > 0); // dY poupe = (208-100)/50 = 2,16 → eBase ≈ 0,85
-check("trop loin (centres à 600 px) → 0", wakeGain(600, 0, 0, 25, 0, 0, 0) === 0);
+check("trop loin (centres à 600 px > 2 longueurs) → 0", wakeGain(600, 0, 0, 25, 0, 0, 0) === 0);
+check("dans la portée du sillage (290 px < 2 longueurs) → gain > 0", wakeGain(290, 0, 0, 60, 0, 0, 0) > 0);
+check("à plus de 2 longueurs (410 px) → 0", wakeGain(410, 0, 0, 60, 0, 0, 0) === 0);
 
 console.log("");
 if (failures === 0) console.log("✅ Toutes les règles du jeu sont vérifiées.");
