@@ -28,6 +28,7 @@ export class RaceState extends Schema {
   @type("number") avgSpeed = 25;   // px/s au niveau de gris 128
   @type("number") raceTime = 0;
   @type("number") countdown = 0;
+  @type("boolean") contact = false; // true = deux bateaux se touchent (voyant rouge + pause)
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
   @type(["string"]) ranking = new ArraySchema<string>(); // sessionId classés
 }

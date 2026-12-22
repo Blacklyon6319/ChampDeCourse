@@ -163,6 +163,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         <span id="hud-dist">0%</span>
       </div>
       <div class="countdown" id="countdown" style="display:none">3</div>
+      <div id="voyant-contact" style="display:none;position:absolute;left:50%;top:38px;transform:translateX(-50%);z-index:60;background:#dc2626;color:#fff;font:bold 14px monospace;padding:6px 14px;border-radius:10px;box-shadow:0 0 12px #dc2626;">⚠ CONTACT — PAUSE</div>
       <button id="btn-debug" title="debug collider (B)"
         style="position:absolute;right:8px;top:38px;z-index:60;width:30px;height:30px;border-radius:8px;border:1px solid #9a3412;background:rgba(15,10,5,0.7);color:#fdba74;font:bold 13px monospace;">B</button>
       <div class="cockpit" id="cockpit">
@@ -944,6 +945,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       const progress = Math.min(1, me.y / st.distance);
       document.getElementById("hud-progress")!.style.width = `${progress * 100}%`;
       document.getElementById("hud-dist")!.textContent = `${Math.round(progress * 100)}%`;
+      (document.getElementById("voyant-contact") as HTMLElement).style.display = st.contact ? "block" : "none";
       document.getElementById("hud-time")!.textContent = `${st.raceTime.toFixed(1)}s`;
       const eEl = document.getElementById("hud-energy");
       if (eEl) eEl.style.width = `${(me.energy / ENERGY_MAX) * 100}%`; // remplissage gauche → droite
