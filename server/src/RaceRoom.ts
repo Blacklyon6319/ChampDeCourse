@@ -140,8 +140,6 @@ export class RaceRoom extends Room<RaceState> {
 
       this.state.raceTime += dt;
       const players = [...this.state.players.values()];
-      const yPrev = new Map<string, number>(); // pour la pause au contact
-      for (const p of players) yPrev.set(p.sessionId, p.y);
 
       for (const p of players) {
         if (p.finished >= 0) continue;
@@ -205,14 +203,12 @@ export class RaceRoom extends Room<RaceState> {
       }
 
       // --- collisions : collider = FORME RÉELLE du bateau (SAT polygone), séparation douce ---
-      let anyContact = false;
       for (let i = 0; i < players.length; i++) {
         for (let j = i + 1; j < players.length; j++) {
           const a = players[i], b = players[j];
           if (a.finished >= 0 || b.finished >= 0) continue;
           const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
           if (!hit) continue;
-          anyContact = true;
           // Réponse façon rigidbody (Unity) :
           // 1) VITESSE : le suiveur est plafonné sous celle du devant (état persistant) → il glisse derrière
           // 2) POSITION : correction selon la DIRECTION centre-à-centre (|dy| vs |dx|),
@@ -235,11 +231,6 @@ export class RaceRoom extends Room<RaceState> {
           a.x = clampBoatX(a.x, a.angle); b.x = clampBoatX(b.x, b.angle);
         }
       }
-
-      // --- voyant contact + PAUSE : tant que deux bateaux se touchent, on annule le
-      // déplacement du tick (les bateaux restent figés, la séparation continue de jouer)
-      this.state.contact = anyContact;
-      if (anyContact) for (const p of players) p.y = yPrev.get(p.sessionId) ?? p.y;
 
       // --- fin de course : tout le monde a fini (ou timeout)
       const all = [...this.state.players.values()];
