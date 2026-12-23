@@ -95,7 +95,10 @@ export function wakeGain(
 ): number {
   // trop éloignés (plus de 2 longueurs de bateau, centre à centre) → pas d'aspiration
   if (Math.hypot(leadX - pX, leadY - pY) > 2 * BOAT_LENGTH) return 0;
-  const dY = (leadY - BOAT_STERN - pY) / UNIT; // dY = 0 à la poupe du leader
+  // le sillage est DERRIÈRE le leader : si p n'est pas derrière (côte à côte ou devant) → 0
+  const behind = leadY - pY;
+  if (behind <= 0) return 0;
+  const dY = (behind - BOAT_STERN) / UNIT; // dY = 0 à la poupe du leader, < 0 si collé
   const dX = (leadX - pX) / UNIT;
   return aspirationGain(dY, dX, leadAngle - pAngle, leadSpeed);
 }
