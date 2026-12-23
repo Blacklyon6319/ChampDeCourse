@@ -4,7 +4,7 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, makeGrayLookup, terrainSpeed,
   brakeSpeed, boostedSpeed, RUDDER_MAX, RUDDER_SPEED,
   RUDDER_TURN_GAIN, BOAT_MAX_ANGLE, CONSUME_MAX, BOOST_POWER_MAX, clampBoatX,
-  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, COLLIDER_SCALED, type NoiseParams,
+  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, wakeGain, GAIN_MAX, COLLIDER_SCALED, type NoiseParams,
 } from "../../shared/rules.js";
 
 // =====================================================================
@@ -884,14 +884,17 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
               }).setDepth(6);
               this.debugTexts.set(sid, dbg);
             }
-            const ext = boatHalfExtentX(p.angle);
-            const lim = BORDER_WORLD + ext;
-            const nx = p.x + p.speed * 0.05 * Math.sin((p.angle * Math.PI) / 180); // idem serveur, dt=0.05
+            // taux de recharge = somme des wakeGain des autres leaders (idem serveur)
+            let gain = 0;
+            for (const [oid, o] of st.players) {
+              if (oid === sid || o.finished >= 0) continue;
+              gain += wakeGain(o.y, o.x, o.angle, o.speed, p.y, p.x, p.angle);
+            }
+            gain = Math.min(1, Math.max(0, gain));
             dbg.setText(
-              `ext=${ext.toFixed(1)} lim=${lim.toFixed(1)}\n` +
-              `x=${p.x.toFixed(1)} nx=${nx.toFixed(1)}\n` +
-              `gapL=${(p.x - lim).toFixed(1)} gapR=${(WORLD_W - lim - p.x).toFixed(1)}`);
-            dbg.setPosition(tx + 60, ty - 70);
+              `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}\n` +
+              `recharge=${(gain * GAIN_MAX).toFixed(0)} u/s (${(gain * 100).toFixed(0)}%)`);
+            dbg.setPosition(tx + 60, ty - 50);
             dbg.setVisible(true);
           } else if (dbg) dbg.setVisible(false);
         }
