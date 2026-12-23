@@ -94,8 +94,8 @@ export function wakeGain(
   pY: number, pX: number, pAngle: number
 ): number {
   const dist = Math.hypot(leadX - pX, leadY - pY);
-  // trop éloignés (plus de 2 longueurs de bateau, centre à centre) → pas d'aspiration
-  if (dist > 2 * BOAT_LENGTH) return 0;
+  // trop éloignés (plus d'une longueur de bateau, centre à centre) → pas d'aspiration
+  if (dist > BOAT_LENGTH) return 0;
   // trop rapprochés (moins de 0.75 longueur,bateaux qui se touchent/chevauchent) → pas d'effet aéro
   if (dist < 0.75 * BOAT_LENGTH) return 0;
   // le sillage est DERRIÈRE le leader : si p n'est pas derrière (côte à côte ou devant) → 0
