@@ -223,9 +223,10 @@ export function aspirationGain(
 ): number {
   if (dY > ASPIRATION_DY_MAX) return 0;
   // dY <= 0 = chevauchement en profondeur (déjà exclu par la règle des 0.75 longueur) → pas de gain
+  // falloff latéral doux : ±100 px de large au contact (dX en unités de 50 px, facteur 0.25)
   const eBase = dY <= 0 ? 0
-    : dY > 2 ? ((4 - dY) * (4 - dY)) / 4 - dX * dX
-    : dY / 2 - dX * dX;
+    : dY > 2 ? ((4 - dY) * (4 - dY)) / 4 - dX * dX * 0.25
+    : dY / 2 - dX * dX * 0.25;
   if (eBase <= 0) return 0;
   const a = Math.abs(angleDiffDeg) * Math.PI / 180;
   if (a >= Math.PI / 2) return 0;
