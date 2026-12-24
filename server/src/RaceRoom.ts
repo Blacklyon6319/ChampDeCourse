@@ -209,6 +209,7 @@ export class RaceRoom extends Room<RaceState> {
           if (a.finished >= 0 || b.finished >= 0) continue;
           const hit = boatsOverlap(a.x, a.y, a.angle, b.x, b.y, b.angle);
           if (!hit) continue;
+          console.log(`[COLLISION] ${a.letters}(${a.x.toFixed(0)},${a.y.toFixed(0)},${a.angle.toFixed(0)}°) vs ${b.letters}(${b.x.toFixed(0)},${b.y.toFixed(0)},${b.angle.toFixed(0)}°) MTV=(${hit.pushX.toFixed(1)},${hit.pushY.toFixed(1)})`);
           // Réponse : on ne touche PAS aux vitesses (test) ; séparation = MTV pur SAT.js
           // réparti moitié-moitié, sans plafonnement
           const mx = hit.pushX, my = hit.pushY;

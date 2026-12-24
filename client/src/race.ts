@@ -923,8 +923,8 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           dbgG.lineStyle(1, 0xfbbf24, 0.9);
           dbgG.beginPath();
           COLLIDER_SCALED.forEach(([px, py], i) => {
-            const rx = (px * ca - py * sa) * this.scaleF + tx;
-            const ry = (px * sa + py * ca) * this.scaleF + ty;
+            const rx = (px * ca + py * sa) * this.scaleF + tx;
+            const ry = (px * sa - py * ca) * this.scaleF + ty;
             if (i === 0) dbgG.moveTo(rx, ry); else dbgG.lineTo(rx, ry);
           });
           dbgG.closePath();

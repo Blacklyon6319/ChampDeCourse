@@ -5,10 +5,10 @@
 // ============================================================
 
 export const WORLD_W = 800;        // largeur du monde en px (le client met à l'échelle)
-export const UNIT = 50;            // 1 unité = 50 px ; longueur d'un bateau = 2 unités
+export const UNIT = 100;            // 1 unité = 100 px ; longueur d'un bateau = 2 unités
 export const BORDER_WORLD = 24;    // bordure en px MONDE = DESIGN.bordures.epaisseur (15) × 800/402 ≈ 29,9
-export const BOAT_HALF_W = 25;     // demi-largeur du bateau en px MONDE (DESIGN.bateau.largeur 50 / 2)
-export const BOAT_HALF_H = 50;     // demi-longueur du bateau en px MONDE (DESIGN.bateau.hauteur 100 / 2)
+export const BOAT_HALF_W = 50;     // demi-largeur du bateau en px MONDE (DESIGN.bateau.largeur 50 / 2)
+export const BOAT_HALF_H = 100;     // demi-longueur du bateau en px MONDE (DESIGN.bateau.hauteur 100 / 2)
 export const SPEED_SAMPLE_DY = 0; // échantillon de vitesse : 0 = centre du bateau (p.y), + = vers l'avant
 
 // Collider du bateau = enveloppe convexe extraite de boat.png (px MONDE, centré sur le bateau, proue vers -y)
@@ -16,11 +16,6 @@ export const BOAT_COLLIDER: Array<[number, number]> = [
   [-11, -97], [-30, -90], [-46, -70], [-50, -35], [-47, 4], [-37, 55], [-28, 73], [-13, 95], [0, 99], [13, 95],
   [28, 73], [37, 55], [47, 4], [50, -35], [46, -70], [30, -90], [11, -97],
 ];
-
-/*export const BOAT_COLLIDER: Array<[number, number]> = [
-  [-48, 6], [-44, -20], [-32, -64], [-10, -96], [6, -98], [18, -88], [32, -62],
-  [38, -46], [44, -18], [48, 10], [46, 60], [38, 78], [16, 96], [-10, 98], [-28, 90], [-46, 66], [-48, 58],
-];*/
 
 export const COLLIDER_MARGIN = 0; // marge du collider (px MONDE) : assez pour l'impact visuel,
 // mais < 100 px (écart des cases) pour ne PAS collider au départ entre voisins de grille
@@ -62,11 +57,13 @@ export function boatHalfExtentY(angleDeg: number): number {
 import SATDefault from "sat";
 const SAT: typeof SATDefault = (SATDefault as any).default ?? SATDefault;
 
-/** Polygone SAT.js du collider tourné de angDeg et translaté au centre (cx, cy), en MONDE. */
+/** Polygone SAT.js du collider tourné de angDeg et translaté au centre (cx, cy), en MONDE.
+ *  Même matrice que le sprite Phaser (rotation horaire écran = sens +x monde) :
+ *  x' = x·cos + y·sin, y' = -x·sin + y·cos  (collider en y-up, proue vers +y). */
 function colliderPoly(cx: number, cy: number, angDeg: number): SAT.Polygon {
   const a = (angDeg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
   const pts = COLLIDER_SCALED.map(([x, y]) =>
-    new SAT.Vector(cx + x * c - y * s, cy + x * s + y * c));
+    new SAT.Vector(cx + x * c + y * s, cy - x * s + y * c));
   return new SAT.Polygon(new SAT.Vector(0, 0), pts);
 }
 
@@ -85,7 +82,6 @@ export function boatsOverlap(
   return { pushX: resp.overlapV.x, pushY: resp.overlapV.y };
 }
 
-export const BOAT_STERN = 100; // distance centre → poupe du bateau (px MONDE, bateau visuel 100×200 monde)
 export const BOAT_LENGTH = 200; // longueur du bateau (px MONDE)
 
 /** Gain d'aspiration du bateau p derrière le leader : sillage mesuré depuis la POUPE du leader. */
