@@ -818,8 +818,9 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         }
       }
 
-      // ----- bords latéraux : trait épais marron (DESIGN.bordures), PAR-DESSUS les bateaux -----
-      const bw = DESIGN.bordures.epaisseur * designScale();
+      // ----- bords latéraux : trait marron en UNITÉS MONDE (BORDER_WORLD × scaleF), comme le bateau
+      // et le collider — un seul système d'échelle pour tout le monde -----
+      const bw = BORDER_WORLD * this.scaleF;
       const gb = this.borders;
       gb.clear();
       gb.fillStyle(Phaser.Display.Color.HexStringToColor(DESIGN.bordures.couleur).color, 1);
