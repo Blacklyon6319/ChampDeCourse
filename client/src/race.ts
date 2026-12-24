@@ -782,7 +782,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           const c = this.add.container(0, 0, [visual, t]).setDepth(2);
           // position initiale exacte (évite un lerp depuis 0,0 à la création)
           const me = (room.state as any).players.get(room.sessionId);
-          if (me) c.setPosition(p.x * this.scaleF, this.meScreenY() - (p.y - me.y));
+          if (me) c.setPosition(p.x * this.scaleF, this.meScreenY() - (p.y - me.y) * this.scaleF);
           this.boats.set(p.sessionId, c);
         }
       }
@@ -801,10 +801,10 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       const rows = Math.ceil(this.h / cell) + 1;
       const g = this.terrain;
       g.clear();
-      const offY = ((me.y % cell) + cell) % cell;
+      const offY = ((me.y * this.scaleF % cell) + cell) % cell;
       for (let r = -1; r < rows; r++) {
         const yTop = r * cell + offY;
-        const nY = meScreenY - (yTop + cell / 2) + me.y;
+        const nY = (meScreenY - (yTop + cell / 2)) / this.scaleF + me.y;
         for (let c = 0; c <= cols; c++) {
           const nX = (c * cell + cell / 2) / this.scaleF;
           const v = grayAt(nX, nY);
@@ -833,7 +833,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       this.reperes.forEach((im, idx) => {
         const i = (idx >> 1) + 1;          // repère N (10%..90%)
         const coteGauche = idx % 2 === 0;  // pair = bord gauche, impair = bord droit
-        const sy = meScreenY - (st.distance * i / 10 - me.y);
+        const sy = meScreenY - (st.distance * i / 10 - me.y) * this.scaleF;
         const visible = sy > -rh && sy < this.h + rh;
         im.setVisible(visible);
         if (visible) {
@@ -844,7 +844,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
 
       // ----- ligne d'arrivée (DESIGN.arrivee, relu à chaque image) -----
       if (this.finishImg) {
-        const syF = meScreenY - (st.distance - me.y);
+        const syF = meScreenY - (st.distance - me.y) * this.scaleF;
         const visible = syF > -80 && syF < this.h + 80;
         this.finishImg.setVisible(visible);
         if (visible) {
@@ -860,7 +860,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         const p = st.players.get(sid);
         if (!p) continue;
         const tx = p.x * this.scaleF;
-        const ty = meScreenY - (p.y - me.y);
+        const ty = meScreenY - (p.y - me.y) * this.scaleF;
         const margin = 120;
         const visible = ty > -margin && ty < this.h + margin;
         c.setVisible(visible);
@@ -918,7 +918,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         for (const [sid] of this.boats) {
           const p = st.players.get(sid);
           if (!p) continue;
-          const tx = p.x * this.scaleF, ty = meScreenY - (p.y - me.y);
+          const tx = p.x * this.scaleF, ty = meScreenY - (p.y - me.y) * this.scaleF;
           const a = (p.angle * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
           dbgG.lineStyle(1, 0xfbbf24, 0.9);
           dbgG.beginPath();
