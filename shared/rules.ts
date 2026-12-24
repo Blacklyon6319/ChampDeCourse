@@ -22,11 +22,10 @@ export const COLLIDER_MARGIN = 0; // marge du collider (px MONDE) : assez pour l
 // le contact visuel des bateaux précède légèrement l'impact (quelques px)
 
 // Le PNG a la proue en HAUT de l'image ; à l'écran le haut = +y monde (la course avance vers le haut).
-// Le collider extrait a la proue vers -y → on inverse le y pour l'aligner sur le sprite.
+// Le collider extrait a sa pointe (proue) vers +y → PAS d'inversion : on garde tel quel.
 export const COLLIDER_SCALED: Array<[number, number]> = BOAT_COLLIDER.map(([x, y]) => {
-  const yy = -y;
-  const r = Math.hypot(x, yy) || 1;
-  return [x * (r + COLLIDER_MARGIN) / r, yy * (r + COLLIDER_MARGIN) / r];
+  const r = Math.hypot(x, y) || 1;
+  return [x * (r + COLLIDER_MARGIN) / r, y * (r + COLLIDER_MARGIN) / r];
 });
 
 /** Extension horizontale exacte du collider tourné de angleDeg (demi-largeur monde). */

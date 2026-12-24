@@ -902,7 +902,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
             const dXu = bd === Infinity ? 0 : bx / 50;          // UNIT = 50
             const dYu = bd === Infinity ? 0 : (by - 100) / 50;   // BOAT_STERN = 100
             dbg.setText(
-              `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}\n` +
+              `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)} COLFIX2\n` +
               `dist=${bd.toFixed(0)} dX=${dXu.toFixed(2)} dY=${dYu.toFixed(2)}\n` +
               `recharge=${(gain * GAIN_MAX).toFixed(0)} u/s (${(gain * 100).toFixed(0)}%)`);
             dbg.setPosition(tx + 60, ty - 50);
