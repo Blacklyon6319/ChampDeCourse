@@ -106,8 +106,16 @@ export function wakeGain(
  * Position X valide : le bateau (collider réel, tourné de angleDeg) reste bloqué
  * par les bordures — plus de chevauchement visuel avec la bordure.
  */
+export const BORDER_OVERLAP = 6; // px MONDE : le collider pénètre légèrement la bordure pour
+// compenser les pixels transparents du sprite → le bateau touche visuellement le marron
+
+/** Limite X (centre du bateau) pour un cap donné : bordure - chevauchement + extension collider. */
+export function borderLimit(angleDeg: number): number {
+  return BORDER_WORLD - BORDER_OVERLAP + boatHalfExtentX(angleDeg);
+}
+
 export function clampBoatX(x: number, angleDeg: number): number {
-  const m = BORDER_WORLD + boatHalfExtentX(angleDeg);
+  const m = borderLimit(angleDeg);
   return Math.max(m, Math.min(WORLD_W - m, x));
 }
 

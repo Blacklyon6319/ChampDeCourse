@@ -3,7 +3,7 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, GAIN_MAX, CONSUME_MAX, BOOST_POWER_MAX,
   RUDDER_MAX, RUDDER_SPEED, RUDDER_TURN_GAIN, BOAT_MAX_ANGLE,
   MAX_PLAYERS, SLOTS,
-  makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX,
+  makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX, borderLimit,
   SPEED_SAMPLE_DY, boatsOverlap, wakeGain,
 } from "../../shared/rules.js";
 import { RaceState, PlayerState } from "./state.js";
@@ -174,7 +174,7 @@ export class RaceRoom extends Room<RaceState> {
         p.y += v * dt;
         // --- déplacement en X : INTERDIT si le collider pénétrerait dans la zone de bordure ---
         // (test à chaque tick avec l'extension réelle du collider tourné)
-        const lim = BORDER_WORLD + boatHalfExtentX(p.angle);
+        const lim = borderLimit(p.angle);
         // console.log(`tick x=${p.x.toFixed(1)} lim=${lim.toFixed(1)} nx=${(p.x + v * dt * Math.sin(p.angle * Math.PI / 180)).toFixed(1)}`); // décommenter pour tracer (log serveur)
         const s = Math.sin((p.angle * Math.PI) / 180);
         const nx = p.x + v * dt * s;

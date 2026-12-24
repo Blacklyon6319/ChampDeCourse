@@ -4,7 +4,7 @@ import {
   WORLD_W, UNIT, ENERGY_MAX, makeGrayLookup, terrainSpeed,
   brakeSpeed, boostedSpeed, RUDDER_MAX, RUDDER_SPEED,
   RUDDER_TURN_GAIN, BOAT_MAX_ANGLE, CONSUME_MAX, BOOST_POWER_MAX, clampBoatX,
-  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, wakeGain, GAIN_MAX, COLLIDER_SCALED, type NoiseParams,
+  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, wakeGain, GAIN_MAX, borderLimit, COLLIDER_SCALED, type NoiseParams,
 } from "../../shared/rules.js";
 
 // =====================================================================
@@ -930,7 +930,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           dbgG.closePath();
           dbgG.strokePath();
           // limites de bordure pour cet angle (lignes vertes)
-          const lim = (BORDER_WORLD + boatHalfExtentX(p.angle)) * this.scaleF;
+          const lim = borderLimit(p.angle) * this.scaleF;
           dbgG.lineStyle(1, 0x4ade80, 0.9);
           dbgG.lineBetween(lim, 0, lim, this.h);
           dbgG.lineBetween(this.w - lim, 0, this.w - lim, this.h);
@@ -1288,7 +1288,7 @@ export function mountDesignPreview(app: HTMLElement) {
     me.speed = v;
     me.y += v * dt;
     // déplacement X clampé entre les limites de bordure (idem serveur)
-    const lim = BORDER_WORLD + boatHalfExtentX(me.angle);
+    const lim = borderLimit(me.angle);
     const s = Math.sin((me.angle * Math.PI) / 180);
     const nx = me.x + v * dt * s;
     if (s > 0) me.x = Math.min(nx, WORLD_W - lim);

@@ -1,6 +1,6 @@
 import {
   makeGrayLookup, terrainSpeed, aspirationGain, boostedSpeed, brakeSpeed,
-  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W, clampBoatX, BORDER_WORLD, boatHalfExtentX, boatsOverlap, wakeGain, BOAT_STERN, UNIT, V_MAX_ASPI,
+  makeNoise, GRAY_MIN, GRAY_MAX, WORLD_W, clampBoatX, BORDER_WORLD, BORDER_OVERLAP, boatHalfExtentX, boatsOverlap, wakeGain, BOAT_STERN, UNIT, V_MAX_ASPI,
 } from "./shared/rules.ts";
 
 let failures = 0;
@@ -58,12 +58,12 @@ console.log("— Frein cumulatif (même boucle que le serveur) —");
 }
 
 console.log("— Bateau bloqué par les bordures (rectangle tourné) —");
-check("angle 0 → marge = bordure + extension réelle du collider", clampBoatX(0, 0) === BORDER_WORLD + boatHalfExtentX(0));
+check("angle 0 → marge = bordure - overlap + extension réelle du collider", clampBoatX(0, 0) === BORDER_WORLD - BORDER_OVERLAP + boatHalfExtentX(0));
 const half50 = boatHalfExtentX(50);
 check("angle 50° → le coin du collider touche la bordure",
-  Math.abs(clampBoatX(0, 50) - (BORDER_WORLD + half50)) < 1e-9);
+  Math.abs(clampBoatX(0, 50) - (BORDER_WORLD - BORDER_OVERLAP + half50)) < 1e-9);
 check("le bateau ne pénètre jamais la bordure, même à 50°",
-  clampBoatX(0, 50) - half50 >= BORDER_WORLD - 1e-9);
+  clampBoatX(0, 50) - half50 >= BORDER_WORLD - BORDER_OVERLAP - 1e-9);
 
 console.log("— Collision : collider = forme réelle du bateau (par axe) —");
 check("bateaux côte à côte qui se touchent → hit", boatsOverlap(0, 0, 0, 50, 0, 0) !== null);
