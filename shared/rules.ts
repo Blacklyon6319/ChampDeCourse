@@ -94,15 +94,16 @@ export function wakeGain(
   pY: number, pX: number, pAngle: number
 ): number {
   const dist = Math.hypot(leadX - pX, leadY - pY);
-  // trop éloignés (plus d'une longueur de bateau, centre à centre) → pas d'aspiration
-  if (dist > BOAT_LENGTH) return 0;
-  // trop rapprochés (moins de 0.75 longueur,bateaux qui se touchent/chevauchent) → pas d'effet aéro
-  if (dist < 0.75 * BOAT_LENGTH) return 0;
-  // le sillage est DERRIÈRE le leader : si p n'est pas derrière (côte à côte ou devant) → 0
+  // vérication que le leader est bien devant
   const behind = leadY - pY;
   if (behind <= 0) return 0;
-  const dY = (behind - BOAT_STERN) / UNIT; // dY = 0 à la poupe du leader, < 0 si collé
-  const dX = (leadX - pX) / UNIT;
+  // trop éloignés (plus d'une longueur de bateau, centre à centre) → pas d'aspiration
+  if (dist > 2 * BOAT_LENGTH) return 0;
+  // trop rapprochés (moins de 0.75 longueur,bateaux qui se touchent/chevauchent) → pas d'effet aéro
+  if (dist < 0.75 * BOAT_LENGTH) return 0;
+
+  const dY = (leadY - pY) *2 / BOAT_LENGTH ; // dY = 0 à la poupe du leader, < 0 si collé
+  const dX = (leadX - pX) * 2 / BOAT_LENGTH;
   return aspirationGain(dY, dX, leadAngle - pAngle, leadSpeed);
 }
 
@@ -125,7 +126,6 @@ export const RUDDER_MAX = 30;      // angle max du safran (degrés)
 export const RUDDER_SPEED = 20;    // vitesse de débattement du safran (degrés/s) — lent = maniable
 export const RUDDER_TURN_GAIN = 0.5; // cap += safran × gain par seconde
 export const BOAT_MAX_ANGLE = 50;  // cap du bateau limité à ±50°
-export const ASPIRATION_DY_MAX = 4; // aspiration nulle au-delà de dY = 4
 export const V_MAX_ASPI = 60;      // Vmax du facteur vitesse d'aspiration (px/s)
 export const MAX_PLAYERS = 8;
 export const SLOTS = 16;           // grille de départ : 2 lignes de 8 places
@@ -221,8 +221,6 @@ export function aspirationGain(
   dY: number, dX: number,
   angleDiffDeg: number, leaderSpeed: number
 ): number {
-  if (dY > ASPIRATION_DY_MAX) return 0;
-  // dY <= 0 = chevauchement en profondeur (déjà exclu par la règle des 0.75 longueur) → pas de gain
   const eBase = dY <= 0 ? 0
     : dY > 2 ? ((4 - dY) * (4 - dY)) / 4 - dX * dX
     : dY / 2 - dX * dX;

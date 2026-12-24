@@ -891,8 +891,18 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
               gain += wakeGain(o.y, o.x, o.angle, o.speed, p.y, p.x, p.angle);
             }
             gain = Math.min(1, Math.max(0, gain));
+            // distances vers le bateau le plus proche (debug aspiration)
+            let bd = Infinity, bx = 0, by = 0;
+            for (const [oid, o] of st.players) {
+              if (oid === sid || o.finished >= 0) continue;
+              const dd = Math.hypot(o.x - p.x, o.y - p.y);
+              if (dd < bd) { bd = dd; bx = o.x - p.x; by = o.y - p.y; }
+            }
+            const dXu = bd === Infinity ? 0 : bx / 50;          // UNIT = 50
+            const dYu = bd === Infinity ? 0 : (by - 100) / 50;   // BOAT_STERN = 100
             dbg.setText(
               `x=${p.x.toFixed(1)} y=${p.y.toFixed(1)}\n` +
+              `dist=${bd.toFixed(0)} dX=${dXu.toFixed(2)} dY=${dYu.toFixed(2)}\n` +
               `recharge=${(gain * GAIN_MAX).toFixed(0)} u/s (${(gain * 100).toFixed(0)}%)`);
             dbg.setPosition(tx + 60, ty - 50);
             dbg.setVisible(true);
