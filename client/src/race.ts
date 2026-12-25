@@ -170,7 +170,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       <div class="countdown" id="countdown" style="display:none">3</div>
       <button id="btn-debug" title="debug collider (B)"
         style="position:absolute;right:8px;top:38px;z-index:60;width:30px;height:30px;border-radius:8px;border:1px solid #9a3412;background:rgba(15,10,5,0.7);color:#fdba74;font:bold 13px monospace;">B</button>
-      <div class="cockpit" id="cockpit">
+      <div class="cockpit" id="cockpit" style="display:none;opacity:0;transition:opacity .9s">
         <div class="ctl" id="wrap-speed">
           <div class="gauge-box" id="box-speed">
             <svg class="svg-gauge" id="g-speed" viewBox="0 0 100 100" width="74" height="74"></svg>
