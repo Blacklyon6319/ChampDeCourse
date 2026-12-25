@@ -1,6 +1,6 @@
 import { createGame, joinByCode, generateCode } from "./net.js";
 import { mountHome, mountPages } from "./pages.js";
-import { mountRace, mountGrid, mountDesignPreview } from "./race.js";
+import { mountRace, mountDesignPreview } from "./race.js";
 
 const app = document.getElementById("app")!;
 
@@ -17,22 +17,15 @@ async function goToGame(promise: Promise<any>) {
   try {
     const room = await promise;
     room.onLeave(() => showHome());
-    let inRace = false, inGrid = false;
+    let inGame = false;
     room.onStateChange(() => {
       const phase = (room.state as any).phase;
-      if (phase === "grid" && !inGrid) {
-        inGrid = true;
-        setScreen(mountGrid(app, room)); // grille Phaser, sans cockpit
-      } else if (phase !== "grid" && phase !== "countdown" && inGrid) {
-        // on reste sur la grille pendant le countdown (transition caméra), on passe à la course à "race"
-        inGrid = false;
-        setScreen(null);
-      }
-      if (phase === "race" && !inRace) {
-        inRace = true;
+      // UNE SEULE scène pour grille + countdown + course (la transition = caméra + cockpit)
+      if ((phase === "grid" || phase === "countdown" || phase === "race") && !inGame) {
+        inGame = true;
         setScreen(mountRace(app, room));
-      } else if (phase !== "race" && inRace) {
-        inRace = false;
+      } else if (phase !== "grid" && phase !== "countdown" && phase !== "race" && inGame) {
+        inGame = false;
         setScreen(null);
         mountPages(app, room, showHome);
       }

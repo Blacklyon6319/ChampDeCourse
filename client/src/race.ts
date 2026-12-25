@@ -196,8 +196,16 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           <div class="jauge" id="energy-gauge"><div class="jauge-fill" id="hud-energy" style="width:40%"></div></div>
         </div>
       </div>
+      <div class="grid-overlay" id="grid-overlay" style="display:none">
+        <div class="panel" style="margin:10px;padding:10px 14px;text-align:center;background:rgba(41,32,24,0.55);backdrop-filter:blur(4px)">
+          <b style="color:var(--orange-light)">🚦 Grille de départ</b>
+          <p class="hint" id="grid-hint">Touchez une place libre pour vous positionner</p>
+          <p class="hint" id="grid-status"></p>
+          <button class="btn" id="btn-validate" disabled>✓ Valider ma place</button>
+          <button class="btn" id="btn-launch" style="display:none">▶ Lancer la course</button>
+        </div>
+      </div>
     </div>`;
-
   const raceDiv = document.getElementById("race")!;
   const canvasHost = document.getElementById("race-canvas")!;
 
@@ -704,6 +712,10 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     private reperes: Phaser.GameObjects.Image[] = [];
     private w = 0; private h = 0; private scaleF = 1;
     private hasBoatTexture = false;
+    public viewShift = 0; // décalage caméra : 0 en grille (y=0 en bas), h-meScreenY en course
+    public phase = "grid";
+    private ghostLayer!: Phaser.GameObjects.Container;
+    private slotZones: Phaser.GameObjects.Zone[] = [];
     private terrC1 = { r: 8, g: 47, b: 73 };
     private terrC2 = { r: 186, g: 230, b: 253 };
 
@@ -735,6 +747,15 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           .setOrigin(0.5, 0.5).setDepth(1.5).setVisible(false);
       }
       this.gridGfx = this.add.graphics().setDepth(1.4);
+      this.ghostLayer = this.add.container(0, 0).setDepth(0.9);
+      for (let slot = 0; slot < SLOTS; slot++) {
+        const z = this.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true });
+        z.on("pointerdown", () => {
+          const players: any[] = Array.from((room.state as any).players.values());
+          if (!players.some((p) => p.slot === slot)) room.send("takeSlot", slot);
+        });
+        this.slotZones.push(z);
+      }
       for (let i = 1; i <= 9; i++) {
         if (this.textures.exists("repere" + i)) {
           // un repère de CHAQUE côté de la piste
@@ -795,7 +816,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           const c = this.add.container(0, 0, [visual, t]).setDepth(2);
           // position initiale exacte (évite un lerp depuis 0,0 à la création)
           const me = (room.state as any).players.get(room.sessionId);
-          if (me) c.setPosition(p.x * this.scaleF, this.meScreenY() - (p.y - me.y) * this.scaleF);
+          if (me) c.setPosition(p.x * this.scaleF, this.h - this.viewShift - (p.y - me.y) * this.scaleF);
           this.boats.set(p.sessionId, c);
         }
       }
@@ -809,7 +830,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       // ----- terrain (petites cellules, dégradé couleur selon le niveau de gris) -----
       const cell = Math.max(2, Math.round(DESIGN.terrain.cellule * designScale()));
       // le bateau "moi" est ancré à margeBateau px au-dessus du cockpit
-      const meScreenY = this.meScreenY();
+      const meScreenY = this.h - this.viewShift; // ancre: bas d cran en grille (viewShift=0), meScreenY en course
       const cols = Math.ceil(this.w / cell);
       const rows = Math.ceil(this.h / cell) + 1;
       const g = this.terrain;
@@ -865,14 +886,29 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           this.startLineImg.setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
         }
       }
+      // ----- empreintes de la grille de départ (fantômes bateau, comme en phase grille) -----
       const gg2 = this.gridGfx;
       gg2.clear();
+      this.ghostLayer.removeAll(true);
       for (let slot = 0; slot < SLOTS; slot++) {
         const sp = slotPosMonde(slot);
         const px = sp.x * this.scaleF, py = meScreenY - (sp.y - me.y) * this.scaleF;
+        const z = this.slotZones[slot];
+        if (z) {
+          const on = this.phase === "grid" && py > -120 && py < this.h + 120;
+          z.setPosition(px, py);
+          z.setSize((DESIGN.bateau.largeur + 12) * this.scaleF, (DESIGN.bateau.hauteur + 12) * this.scaleF);
+          z.setActive(on);
+        }
         if (py < -120 || py > this.h + 120) continue;
-        gg2.fillStyle(0x9ca3af, 0.18);
-        gg2.fillEllipse(px, py, DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF);
+        if (this.hasBoatTexture) {
+          this.ghostLayer.add(this.add.image(px, py, "boat")
+            .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
+            .setAlpha(0.18).setTint(0x9ca3af));
+        } else {
+          gg2.fillStyle(0x9ca3af, 0.18);
+          gg2.fillEllipse(px, py, DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF);
+        }
       }
 
       // ----- ligne d'arrivée (DESIGN.arrivee, relu à chaque image) -----
@@ -896,7 +932,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         const ty = meScreenY - (p.y - me.y) * this.scaleF;
         const margin = 120;
         const visible = ty > -margin && ty < this.h + margin;
-        c.setVisible(visible);
+        c.setVisible(visible && !(this.phase === "grid" && !p.validated)); // en grille, seuls les validés apparaissent
         if (visible) {
           if (sid === room.sessionId) {
             // mon bateau : position serveur exacte (contact bordure franc, comme en ?design)
