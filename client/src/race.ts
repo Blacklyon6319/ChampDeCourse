@@ -222,22 +222,24 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     const rect = canvasHost.getBoundingClientRect();
     const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
     const scene0 = (game.scene.scenes[0] as any);
-    const sf = scene0.scaleF, vs = scene0.viewShift || 0;
-    const meP = (room.state as any).players.get(room.sessionId);
-    const wy = (scene0.h - vs - py) / sf + (meP ? meP.y : 0);
+    const sf: number = scene0.scaleF, vs: number = scene0.viewShift || 0, H: number = scene0.h;
+    const camY: number = scene0.phase === "race" ? ((room.state as any).players.get(room.sessionId)?.y ?? 0) : 0;
+    // distance en coordonnées ÉCRAN directement (pas de conversion monde)
     let best = -1, bd = 1e9;
     for (let slot = 0; slot < SLOTS; slot++) {
       const sp = slotPosMonde(slot);
-      const d = Math.hypot(sp.x - px / sf, sp.y - wy);
+      const sxp = sp.x * sf, syp = (H - vs) - (sp.y - camY) * sf;
+      const d = Math.hypot(sxp - px, syp - py);
       if (d < bd) { bd = d; best = slot; }
     }
-    document.title = `[clic] slot=${best}`; const b2 = document.getElementById("debug-badge"); if (b2) b2.textContent = `clic slot=${best} d=${bd.toFixed(0)}`; if (hint) hint.textContent = `[clic] px=${px.toFixed(0)},${py.toFixed(0)} monde=${(px / sf).toFixed(0)},${wy.toFixed(0)} → slot=${best} d=${bd.toFixed(0)}`;
-    if (best >= 0 && bd < 130) {
+    const b2 = document.getElementById("debug-badge");
+    if (b2) b2.textContent = `clic px=${px.toFixed(0)},${py.toFixed(0)} sf=${sf.toFixed(2)} H=${H} → slot=${best} d=${bd.toFixed(0)}`;
+    if (hint) hint.textContent = `[clic] px=${px.toFixed(0)},${py.toFixed(0)} → slot=${best} d=${bd.toFixed(0)}px`;
+    if (best >= 0 && bd < 130 * sf) {
       const players: any[] = Array.from((room.state as any).players.values());
       if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
     }
   });
-
   // ---------- entrées (envoyées au serveur, qui est autoritaire) ----------
   const input = { port: false, star: false, brake: false, boost: 0 };
   let lastSent = "";
