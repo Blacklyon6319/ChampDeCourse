@@ -23,14 +23,15 @@ async function goToGame(promise: Promise<any>) {
       if (phase === "grid" && !inGrid) {
         inGrid = true;
         setScreen(mountGrid(app, room)); // grille Phaser, sans cockpit
-      } else if (phase !== "grid" && inGrid) {
+      } else if (phase !== "grid" && phase !== "countdown" && inGrid) {
+        // on reste sur la grille pendant le countdown (transition caméra), on passe à la course à "race"
         inGrid = false;
         setScreen(null);
       }
-      if ((phase === "race" || phase === "countdown") && !inRace) {
+      if (phase === "race" && !inRace) {
         inRace = true;
         setScreen(mountRace(app, room));
-      } else if (phase !== "race" && phase !== "countdown" && inRace) {
+      } else if (phase !== "race" && inRace) {
         inRace = false;
         setScreen(null);
         mountPages(app, room, showHome);

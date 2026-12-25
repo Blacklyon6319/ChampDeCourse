@@ -1086,7 +1086,9 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
           <button class="btn" id="btn-validate" disabled>✓ Valider ma place</button>
           <button class="btn" id="btn-launch" style="display:none">▶ Lancer la course</button>
         </div>
+        <div id="grid-countdown" style="display:none;font:bold 64px monospace;color:#fdba74;text-align:center;text-shadow:0 2px 8px #000"></div>
       </div>
+      <div class="cockpit" id="cockpit" style="opacity:0;transition:opacity .9s;position:absolute;left:0;right:0;bottom:0;height:${DESIGN.cockpit.hauteur * designScale()}px;background:rgba(41,32,24,0.92)"></div>
     </div>`;
   const canvasHost = document.getElementById("race-canvas")!;
   document.getElementById("btn-validate")!.addEventListener("click", () => room.send("validateSlot"));
@@ -1098,6 +1100,8 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     private ghostLayer!: Phaser.GameObjects.Container; // empreintes de bateaux
     private boatsLayer!: Phaser.GameObjects.Container;
     private slotZones: Phaser.GameObjects.Zone[] = [];
+    private transitionStarted = false;
+    private cdTimer: any = null;
     private w = 0; private h = 0; private scaleF = 1;
     private terrC1 = { r: 8, g: 47, b: 73 };
     private terrC2 = { r: 186, g: 230, b: 253 };
@@ -1127,7 +1131,26 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
           .setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
       } else this.drawStartLine();
       this.drawSlots();
-      room.onStateChange(() => { this.drawSlots(); this.syncBoats(); this.updateOverlay(); });
+      room.onStateChange(() => {
+        this.drawSlots(); this.syncBoats(); this.updateOverlay();
+        // transition fluide grille -> course : la camera remonte (scrollY), le cockpit apparait en fondu
+        const phase = (room.state as any).phase;
+        if (phase === "countdown" && !this.transitionStarted) {
+          this.transitionStarted = true;
+          const cd = document.getElementById("grid-countdown")!;
+          cd.style.display = "block";
+          (document.getElementById("cockpit") as HTMLElement).style.opacity = "1";
+          const camShift = (DESIGN.cockpit.hauteur + DESIGN.cockpit.margeBateau) * designScale();
+          this.tweens.add({
+            targets: { v: 0 }, v: camShift, duration: 900, ease: "Cubic.easeInOut",
+            onUpdate: (tw) => this.cameras.main.setScroll(0, (tw.targets[0] as any).v),
+          });
+          const tickCd = () => { cd.textContent = `${Math.max(1, Math.ceil((room.state as any).countdown))}`; };
+          tickCd();
+          this.cdTimer = setInterval(tickCd, 100);
+          this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => clearInterval(this.cdTimer));
+        }
+      });
       this.syncBoats();
       this.updateOverlay();
     }
