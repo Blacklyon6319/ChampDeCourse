@@ -110,7 +110,7 @@ const DESIGN = {
   },
   depart: {
     ligne: "ligne_depart.png",       // image de la ligne de départ (grille = rectangles vectoriels)
-    ligneY: -100,                    // position monde (centre Y) de la ligne
+    ligneY: 313,                     // position monde (centre Y) de la ligne : devant la grille (rangée y=200 + demi-bateau + marge)
     ligneLarg: 800, ligneHaut: 14,    // taille monde affichée de la ligne
   },
   terrain: {
@@ -755,6 +755,23 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           if (!players.some((p) => p.slot === slot)) room.send("takeSlot", slot);
         });
         this.slotZones.push(z);
+      // clic direct sur le canvas en phase grille : prendre la place la plus proche
+      this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+        if ((this as any).phase !== "grid") return;
+        const st2 = room.state as any;
+        const me2 = st2.players.get(room.sessionId);
+        const wy = (this.h - this.viewShift - pointer.y) / this.scaleF + (me2 ? me2.y : 0);
+        let best = -1, bd = 1e9;
+        for (let slot = 0; slot < SLOTS; slot++) {
+          const sp = slotPosMonde(slot);
+          const d = Math.hypot(sp.x - pointer.x / this.scaleF, sp.y - wy);
+          if (d < bd) { bd = d; best = slot; }
+        }
+        if (best >= 0 && bd < 90) {
+          const players: any[] = Array.from(st2.players.values());
+          if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
+        }
+      });
       }
       for (let i = 1; i <= 9; i++) {
         if (this.textures.exists("repere" + i)) {
