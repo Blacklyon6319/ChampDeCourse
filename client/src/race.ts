@@ -769,6 +769,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         }
         if (best >= 0 && bd < 130) {
           const players: any[] = Array.from(st2.players.values());
+          console.log("[click] slot=" + best + " bd=" + bd.toFixed(0) + " phase=" + (this as any).phase);
           if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
         }
       });
@@ -1109,6 +1110,59 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     scene: RaceScene,
   });
 
+
+  // ---------- gestion des phases : UNE scène, transition = caméra (viewShift) + cockpit ----------
+  const scene = game.scene.scenes[0] as any;
+  const overlay = document.getElementById("grid-overlay") as HTMLElement;
+  const cockpitEl = document.getElementById("cockpit") as HTMLElement;
+  const hudTop = document.querySelector(".hud-top") as HTMLElement;
+  document.getElementById("btn-validate")!.addEventListener("click", () => room.send("validateSlot"));
+  document.getElementById("btn-launch")!.addEventListener("click", () => room.send("startRace"));
+
+  const applyPhase = () => {
+    const phase = (room.state as any).phase;
+    scene.phase = phase;
+    overlay.style.display = phase === "grid" ? "block" : "none";
+    cockpitEl.style.display = phase === "grid" ? "none" : "block";
+    cockpitEl.style.opacity = phase === "grid" ? "0" : "1";
+    hudTop.style.display = phase === "grid" ? "none" : "flex";
+    if (phase === "grid") {
+      scene.viewShift = 0;
+    } else if (phase === "countdown" && !scene.transitionStarted) {
+      scene.transitionStarted = true;
+      const target = scene.h - scene.meScreenY();
+      scene.tweens.add({
+        targets: { v: scene.viewShift }, v: target, duration: 900, ease: "Cubic.easeInOut",
+        onUpdate: (tw: any) => { scene.viewShift = tw.targets[0].v; },
+      });
+    } else if (phase === "race") {
+      scene.viewShift = scene.h - scene.meScreenY();
+    }
+    const players: any[] = Array.from((room.state as any).players.values());
+    const meP = (room.state as any).players.get(room.sessionId);
+    const v = document.getElementById("btn-validate") as HTMLButtonElement;
+    const l = document.getElementById("btn-launch") as HTMLButtonElement;
+    const status = document.getElementById("grid-status")!;
+    const hint = document.getElementById("grid-hint")!;
+    if (meP) {
+      v.disabled = meP.slot < 0 || meP.validated;
+      v.textContent = meP.validated ? "✓ Place validée" : "✓ Valider ma place";
+      hint.textContent = meP.slot < 0 ? "Touchez une place libre pour vous positionner"
+        : meP.validated ? "Place validée, en attente des autres…" : "Place choisie — validez-la !";
+    }
+    const nVal = players.filter((p) => p.validated).length;
+    status.textContent = `[phase=${phase}] ${nVal}/${players.length} validées`;
+    const all = players.length > 0 && players.every((p) => p.slot >= 0 && p.validated);
+    if (meP?.isCaptain) {
+      l.style.display = "";
+      l.disabled = !all;
+      l.textContent = all ? "▶ Lancer la course" : "En attente de toutes les validations…";
+    } else {
+      l.style.display = "none";
+    }
+  };
+  room.onStateChange(applyPhase);
+  applyPhase();
   return () => {
     window.removeEventListener("resize", onResize);
     game.destroy(true);
@@ -1116,249 +1170,6 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
   };
 }
 
-// =====================================================================
-//  🚦 GRILLE DE DÉPART — scène dédiée, SANS cockpit :
-//  terrain + ligne de départ + 16 places cliquables + bateaux/noms
-//  des places validées (visibles de tous). Boutons : valider sa place,
-//  et pour le Capitaine lancer la course quand tout est validé.
-// =====================================================================
-export function mountGrid(app: HTMLElement, room: NetRoom) {
-  const st = room.state as any;
-  const grayAt = makeGrayLookup(st.seed); // mêmes constantes que le serveur
-  const slotPos = slotPosMonde;
-
-
-  app.innerHTML = `
-    <div id="race">
-      <div id="race-canvas"></div>
-      <div class="grid-overlay">
-        <div class="panel" style="margin:10px;padding:10px 14px;text-align:center;background:rgba(41,32,24,0.55);backdrop-filter:blur(4px)">
-          <b style="color:var(--orange-light)">🚦 Grille de départ</b>
-          <p class="hint" id="grid-hint">Touchez une place libre pour vous positionner</p>
-          <p class="hint" id="grid-status"></p>
-          <button class="btn" id="btn-validate" disabled>✓ Valider ma place</button>
-          <button class="btn" id="btn-launch" style="display:none">▶ Lancer la course</button>
-        </div>
-        <div id="grid-countdown" style="display:none;font:bold 64px monospace;color:#fdba74;text-align:center;text-shadow:0 2px 8px #000"></div>
-      </div>
-      <div class="cockpit" id="cockpit" style="opacity:0;transition:opacity .9s;position:absolute;left:0;right:0;bottom:0;height:${DESIGN.cockpit.hauteur * designScale()}px;background:rgba(41,32,24,0.92)"></div>
-    </div>`;
-  const canvasHost = document.getElementById("race-canvas")!;
-  document.getElementById("btn-validate")!.addEventListener("click", () => room.send("validateSlot"));
-  document.getElementById("btn-launch")!.addEventListener("click", () => room.send("startRace"));
-
-  class GridScene extends Phaser.Scene {
-    private gfx!: Phaser.GameObjects.Graphics;
-    private slotGfx!: Phaser.GameObjects.Graphics;
-    private ghostLayer!: Phaser.GameObjects.Container; // empreintes de bateaux
-    private boatsLayer!: Phaser.GameObjects.Container;
-    private slotZones: Phaser.GameObjects.Zone[] = [];
-    private transitionStarted = false;
-    private cdTimer: any = null;
-    private w = 0; private h = 0; private scaleF = 1;
-    private terrC1 = { r: 8, g: 47, b: 73 };
-    private terrC2 = { r: 186, g: 230, b: 253 };
-
-    preload() {
-      this.load.image("boat", DESIGN.bateau.image);
-      this.load.image("ligneDepart", DESIGN.depart.ligne);
-    }
-
-    create() {
-      this.w = this.scale.width; this.h = this.scale.height;
-      this.scaleF = this.w / WORLD_W;
-      this.cameras.main.setBackgroundColor(DESIGN.terrain.couleurMin);
-      const c1 = Phaser.Display.Color.HexStringToColor(DESIGN.terrain.couleurMin);
-      const c2 = Phaser.Display.Color.HexStringToColor(DESIGN.terrain.couleurMax);
-      this.terrC1 = { r: c1.red, g: c1.green, b: c1.blue };
-      this.terrC2 = { r: c2.red, g: c2.green, b: c2.blue };
-      this.gfx = this.add.graphics();
-      this.slotGfx = this.add.graphics().setDepth(1.5);  // repli ellipses + ligne de départ AU-DESSUS des empreintes
-      this.ghostLayer = this.add.container(0, 0).setDepth(0.9); // empreintes
-      this.boatsLayer = this.add.container(0, 0).setDepth(2);
-      this.drawTerrain();
-      // ligne de départ (image) + grille (image juste en-dessous), repli = damier vectoriel
-      if (this.textures.exists("ligneDepart")) {
-        this.add.image(this.w / 2, this.gridLayout().lineY, "ligneDepart")
-          .setOrigin(0.5, 0.5).setDepth(1.6)
-          .setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
-      } else this.drawStartLine();
-      this.drawSlots();
-      room.onStateChange(() => {
-        this.drawSlots(); this.syncBoats(); this.updateOverlay();
-        // transition fluide grille -> course : la camera remonte (scrollY), le cockpit apparait en fondu
-        const phase = (room.state as any).phase;
-        if (phase === "countdown" && !this.transitionStarted) {
-          this.transitionStarted = true;
-          const cd = document.getElementById("grid-countdown")!;
-          cd.style.display = "block";
-          (document.getElementById("cockpit") as HTMLElement).style.opacity = "1";
-          const camShift = (DESIGN.cockpit.hauteur + DESIGN.cockpit.margeBateau) * designScale();
-          this.tweens.add({
-            targets: { v: 0 }, v: camShift, duration: 900, ease: "Cubic.easeInOut",
-            onUpdate: (tw) => this.cameras.main.setScroll(0, (tw.targets[0] as any).v),
-          });
-          const tickCd = () => { cd.textContent = `${Math.max(1, Math.ceil((room.state as any).countdown))}`; };
-          tickCd();
-          this.cdTimer = setInterval(tickCd, 100);
-          this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => clearInterval(this.cdTimer));
-        }
-      });
-      this.syncBoats();
-      this.updateOverlay();
-    }
-
-    private sx(wx: number) { return wx * this.scaleF; }
-    // Ancrage grille : monde y=0 en bas de l�cran ; la course le remonte à meScreenY (décalage caméra)
-    private anchorY() { return this.h; } // en grille, monde y=0 est tout en bas ; à la course il passe à meScreenY (décalage caméra)
-    private sy(wy: number) { return this.anchorY() - wy * this.scaleF; }
-
-    // ----- éléments de grille fixés EN BAS de l'écran (px écran), le terrain garde l'ancrage course -----
-    private gridLayout() {
-      const bw = DESIGN.bateau.largeur * this.scaleF;
-      const bh = DESIGN.bateau.hauteur * this.scaleF;
-      const lh = DESIGN.depart.ligneHaut * this.scaleF;
-      const NB_ROWS = 2; // SLOTS / 8
-      // places en bas de l'écran, ligne de départ DEVANT la grille (au-dessus de la rangée avant)
-      const rowY = (row: number) => this.h - 8 - bh / 2 - row * (bh + 8);
-      const lineY = rowY(NB_ROWS - 1) - bh / 2 - lh / 2 - 6;
-      return { bw, bh, lineY, rowY };
-    }
-    private slotScreenPos(slot: number) {
-      const { bw, bh, rowY } = this.gridLayout();
-      return { x: (slot % 8 + 0.5) * (this.w / 8), y: rowY(Math.floor(slot / 8)), bw, bh };
-    }
-    private drawTerrain() {
-      const cell = Math.max(2, Math.round(DESIGN.terrain.cellule * designScale()));
-      const g = this.gfx;
-      const aY = this.anchorY();
-      const cols = Math.ceil(this.w / cell);
-      for (let yPx = 0; yPx < this.h + cell; yPx += cell) {
-        const wy = (aY - (yPx + cell / 2)) / this.scaleF;
-        for (let c = 0; c <= cols; c++) {
-          const wx = (c * cell + cell / 2) / this.scaleF;
-          const v = grayAt(wx, wy);
-          const t = (v - GRAY_MIN) / (GRAY_MAX - GRAY_MIN);
-          const rr = this.terrC1.r + (this.terrC2.r - this.terrC1.r) * t;
-          const gg = this.terrC1.g + (this.terrC2.g - this.terrC1.g) * t;
-          const bb = this.terrC1.b + (this.terrC2.b - this.terrC1.b) * t;
-          g.fillStyle(Phaser.Display.Color.GetColor(rr | 0, gg | 0, bb | 0), 1);
-          g.fillRect(c * cell, yPx, cell, cell);
-        }
-      }
-    }
-
-    /** Ligne de départ en damier, derrière la première ligne de places. */
-    private drawStartLine() {
-      const g = this.slotGfx;
-      const yPx = this.gridLayout().lineY - DESIGN.depart.ligneHaut * this.scaleF / 2, hh = DESIGN.depart.ligneHaut * this.scaleF, step = 40 * this.scaleF;
-      for (let x = 0, i = 0; x < this.w; x += step, i++) {
-        g.fillStyle(i % 2 === 0 ? 0xffffff : 0x1c1917, 1);
-        g.fillRect(x, yPx, step, hh);
-      }
-    }
-
-    private drawSlots() {
-      const g = this.slotGfx;
-      g.clear();
-      this.ghostLayer.removeAll(true);
-      this.slotZones.forEach((z) => z.destroy());
-      this.slotZones = [];
-      const players: any[] = Array.from((room.state as any).players.values());
-      for (let slot = 0; slot < SLOTS; slot++) {
-        const { x: px, y: py } = this.slotScreenPos(slot);
-        // zone cliquable (taille du bateau en monde + marge, × scaleF)
-        const w = (DESIGN.bateau.largeur + 12) * this.scaleF, h = (DESIGN.bateau.hauteur + 12) * this.scaleF;
-        const owner = players.find((p) => p.slot === slot);
-        const mine = owner?.sessionId === room.sessionId;
-        // empreinte de bateau gris clair : le vrai bateau viendra se superposer (validé)
-        if (this.textures.exists("boat")) {
-          this.ghostLayer.add(this.add.image(px, py, "boat")
-            .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
-            .setAlpha(mine ? 0.35 : owner ? 0.15 : 0.18)
-            .setTint(mine ? 0x4ade80 : owner ? 0xfbbf24 : 0x9ca3af)); // gris clair par défaut
-        } else {
-          g.fillStyle(0x9ca3af, 0.2); // repli vectoriel
-          g.fillEllipse(px, py, DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF);
-        }
-        const z = this.add.zone(px, py, w, h).setInteractive({ useHandCursor: true });
-        z.on("pointerdown", () => { if (!owner) room.send("takeSlot", slot); });
-        this.slotZones.push(z);
-      }
-    }
-
-    /** Bateaux + noms (3 lettres) sur les places VALIDÉES, visibles de tous. */
-    private syncBoats() {
-      this.boatsLayer.removeAll(true);
-      const players: any[] = Array.from((room.state as any).players.values());
-      for (const p of players) {
-        if (p.slot < 0 || !p.validated) continue;
-        const { x, y } = this.slotScreenPos(p.slot);
-        const c = this.add.container(x, y);
-        if (this.textures.exists("boat")) {
-          // même taille que la course : monde × scaleF
-          c.add(this.add.image(0, 0, "boat")
-            .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
-            .setTint(Phaser.Display.Color.HexStringToColor(playerColors[p.colorIndex % 8]).color));
-        }
-        // nom DANS le bateau (décalage réglable via DESIGN.bateau.nom, px réf. 402)
-        const nf = designScale();
-        c.add(this.add.text(
-          DESIGN.bateau.nom.x * nf, DESIGN.bateau.nom.y * nf, p.letters, {
-            fontFamily: "monospace", fontSize: `${DESIGN.bateau.nom.taille * designScale()}px`,
-            color: "#ffffff", fontStyle: "bold",
-          }).setOrigin(0.5));
-        this.boatsLayer.add(c);
-      }
-    }
-
-    private updateOverlay() {
-      const players: any[] = Array.from((room.state as any).players.values());
-      const me = (room.state as any).players.get(room.sessionId);
-      const v = document.getElementById("btn-validate") as HTMLButtonElement;
-      const l = document.getElementById("btn-launch") as HTMLButtonElement;
-      const status = document.getElementById("grid-status")!;
-      const hint = document.getElementById("grid-hint")!;
-      if (me) {
-        v.disabled = me.slot < 0 || me.validated;
-        v.textContent = me.validated ? "✓ Place validée" : "✓ Valider ma place";
-        hint.textContent = me.slot < 0 ? "Touchez une place libre pour vous positionner"
-          : me.validated ? "Place validée, en attente des autres…" : "Place choisie — validez-la !";
-      }
-      const nVal = players.filter((p) => p.validated).length;
-      status.textContent = `${nVal}/${players.length} places validées`;
-      const all = players.length > 0 && players.every((p) => p.slot >= 0 && p.validated);
-      if (me?.isCaptain) {
-        l.style.display = "";
-        l.disabled = !all;
-        l.textContent = all ? "▶ Lancer la course" : "En attente de toutes les validations…";
-      } else {
-        l.style.display = "none";
-      }
-    }
-  }
-
-  const game = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: canvasHost,
-    width: document.getElementById("race")!.clientWidth,
-    height: document.getElementById("race")!.clientHeight,
-    backgroundColor: DESIGN.terrain.couleurMin,
-    scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.NO_CENTER },
-    scene: GridScene,
-  });
-
-  return () => game.destroy(true);
-}
-
-// =====================================================================
-//  🎨 MODE APERÇU DESIGN — ouvert avec ?design dans l'URL
-//  ------------------------------------------------------------------
-//  Monte le cockpit de course SANS serveur : une fausse salle simule
-//  un bateau en local (les boutons/volant/boost répondent vraiment).
-//  Chaque sauvegarde de race.ts recharge la page (HMR Vite) :
-//  le résultat visuel est immédiat, sur PC comme sur téléphone.
-//  Ex. : http://localhost:5173/?design   ou   http://192.168.1.16:5173/?design
 // =====================================================================
 export function mountDesignPreview(app: HTMLElement) {
   // fausse salle compatible avec l'interface Colyseus utilisée par mountRace
