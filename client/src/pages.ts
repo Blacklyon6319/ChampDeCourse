@@ -180,7 +180,12 @@ export function mountHome(
   onJoin: (name: string, url: string, code: string) => void
 ) {
   const savedName = localStorage.getItem("cdc-name") || "";
-  const savedUrl = localStorage.getItem("cdc-url") || "ws://localhost:2567";
+  // URL websocket déduite automatiquement de l'URL de la page :
+  // localhost → ws://localhost:2567 ; tunnel (https://xxx.trycloudflare.com) → wss://xxx/ws
+  const defaultUrl = location.hostname === "localhost" || location.hostname === "127.0.0.1"
+    ? "ws://localhost:2567"
+    : `wss://${location.host}/ws`;
+  const savedUrl = localStorage.getItem("cdc-url") || defaultUrl;
   app.innerHTML = `
     <div class="page home">
       <div class="home-title" style="position:relative;padding:24px 0">
