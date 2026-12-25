@@ -1092,7 +1092,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
       this.drawTerrain();
       // ligne de départ (image) + grille (image juste en-dessous), repli = damier vectoriel
       if (this.textures.exists("ligneDepart")) {
-        this.add.image(this.w / 2, this.sy(DESIGN.depart.ligneY), "ligneDepart")
+        this.add.image(this.w / 2, this.gridLayout().lineY, "ligneDepart")
           .setOrigin(0.5, 0.5).setDepth(1)
           .setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
       } else this.drawStartLine();
@@ -1107,6 +1107,19 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     private anchorY() { return this.h - (DESIGN.cockpit.hauteur + DESIGN.cockpit.margeBateau) * designScale(); }
     private sy(wy: number) { return this.anchorY() - wy * this.scaleF; }
 
+    // ----- éléments de grille fixés EN BAS de l'écran (px écran), le terrain garde l'ancrage course -----
+    private gridLayout() {
+      const bw = DESIGN.bateau.largeur * this.scaleF;
+      const bh = DESIGN.bateau.hauteur * this.scaleF;
+      const lh = DESIGN.depart.ligneHaut * this.scaleF;
+      const lineY = this.h - 8 - lh / 2;                    // ligne de départ tout en bas
+      const rowY = (row: number) => lineY - lh / 2 - bh / 2 - 6 - row * (bh + 8); // places au-dessus
+      return { bw, bh, lineY, rowY };
+    }
+    private slotScreenPos(slot: number) {
+      const { bw, bh, rowY } = this.gridLayout();
+      return { x: (slot % 8 + 0.5) * (this.w / 8), y: rowY(Math.floor(slot / 8)), bw, bh };
+    }
     private drawTerrain() {
       const cell = Math.max(2, Math.round(DESIGN.terrain.cellule * designScale()));
       const g = this.gfx;
@@ -1130,7 +1143,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     /** Ligne de départ en damier, derrière la première ligne de places. */
     private drawStartLine() {
       const g = this.gfx;
-      const yPx = this.sy(DESIGN.depart.ligneY), hh = DESIGN.depart.ligneHaut * this.scaleF, step = 40 * this.scaleF;
+      const yPx = this.gridLayout().lineY - DESIGN.depart.ligneHaut * this.scaleF / 2, hh = DESIGN.depart.ligneHaut * this.scaleF, step = 40 * this.scaleF;
       for (let x = 0, i = 0; x < this.w; x += step, i++) {
         g.fillStyle(i % 2 === 0 ? 0xffffff : 0x1c1917, 1);
         g.fillRect(x, yPx, step, hh);
@@ -1145,8 +1158,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
       this.slotZones = [];
       const players: any[] = Array.from((room.state as any).players.values());
       for (let slot = 0; slot < SLOTS; slot++) {
-        const { x, y } = slotPos(slot);
-        const px = this.sx(x), py = this.sy(y);
+        const { x: px, y: py } = this.slotScreenPos(slot);
         // zone cliquable (taille du bateau en monde + marge, × scaleF)
         const w = (DESIGN.bateau.largeur + 12) * this.scaleF, h = (DESIGN.bateau.hauteur + 12) * this.scaleF;
         const owner = players.find((p) => p.slot === slot);
@@ -1173,8 +1185,8 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
       const players: any[] = Array.from((room.state as any).players.values());
       for (const p of players) {
         if (p.slot < 0 || !p.validated) continue;
-        const { x, y } = slotPos(p.slot);
-        const c = this.add.container(this.sx(x), this.sy(y));
+        const { x, y } = this.slotScreenPos(p.slot);
+        const c = this.add.container(x, y);
         if (this.textures.exists("boat")) {
           // même taille que la course : monde × scaleF
           c.add(this.add.image(0, 0, "boat")
