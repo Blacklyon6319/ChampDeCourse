@@ -864,7 +864,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           const c = this.add.container(0, 0, [visual, t]).setDepth(2);
           // position initiale exacte (évite un lerp depuis 0,0 à la création)
           const me = (room.state as any).players.get(room.sessionId);
-          if (me) c.setPosition(p.x * this.scaleF, this.h - this.viewShift - (p.y - me.y) * this.scaleF);
+          if (me) c.setPosition(p.x * this.scaleF, this.h - this.viewShift - (p.y - (this.phase === "race" ? me.y : 0)) * this.scaleF);
           this.boats.set(p.sessionId, c);
         }
       }
@@ -873,6 +873,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     update() {
       const st = room.state as any;
       const me = st.players.get(room.sessionId);
+      const camY = this.phase === "race" ? me.y : 0; // en grille, la caméra reste fixée (y=0)
       if (!me) return;
 
       // ----- terrain (petites cellules, dégradé couleur selon le niveau de gris) -----
@@ -883,10 +884,10 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       const rows = Math.ceil(this.h / cell) + 1;
       const g = this.terrain;
       g.clear();
-      const offY = ((me.y * this.scaleF % cell) + cell) % cell;
+      const offY = ((((this.phase === "race" ? me.y : 0) * this.scaleF) % cell) + cell) % cell;
       for (let r = -1; r < rows; r++) {
         const yTop = r * cell + offY;
-        const nY = (meScreenY - (yTop + cell / 2)) / this.scaleF + me.y;
+        const nY = (meScreenY - (yTop + cell / 2)) / this.scaleF + camY;
         for (let c = 0; c <= cols; c++) {
           const nX = (c * cell + cell / 2) / this.scaleF;
           const v = grayAt(nX, nY);
@@ -915,7 +916,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       this.reperes.forEach((im, idx) => {
         const i = (idx >> 1) + 1;          // repère N (10%..90%)
         const coteGauche = idx % 2 === 0;  // pair = bord gauche, impair = bord droit
-        const sy = meScreenY - (st.distance * i / 10 - me.y) * this.scaleF;
+        const sy = meScreenY - (st.distance * i / 10 - camY) * this.scaleF;
         const visible = sy > -rh && sy < this.h + rh;
         im.setVisible(visible);
         if (visible) {
@@ -925,7 +926,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       });
 
       // ----- ligne de départ + grille (restent visibles en course, défilent avec le monde) -----
-      const sy0 = meScreenY - (DESIGN.depart.ligneY - me.y) * this.scaleF;
+      const sy0 = meScreenY - (DESIGN.depart.ligneY - camY) * this.scaleF;
       if (this.startLineImg) {
         const visL = sy0 > -40 && sy0 < this.h + 40;
         this.startLineImg.setVisible(visL);
@@ -940,7 +941,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       this.ghostLayer.removeAll(true);
       for (let slot = 0; slot < SLOTS; slot++) {
         const sp = slotPosMonde(slot);
-        const px = sp.x * this.scaleF, py = meScreenY - (sp.y - me.y) * this.scaleF;
+        const px = sp.x * this.scaleF, py = meScreenY - (sp.y - camY) * this.scaleF;
         const z = this.slotZones[slot];
         if (z) {
           const on = this.phase === "grid" && py > -120 && py < this.h + 120;
@@ -961,7 +962,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
 
       // ----- ligne d'arrivée (DESIGN.arrivee, relu à chaque image) -----
       if (this.finishImg) {
-        const syF = meScreenY - (st.distance - me.y) * this.scaleF;
+        const syF = meScreenY - (st.distance - camY) * this.scaleF;
         const visible = syF > -80 && syF < this.h + 80;
         this.finishImg.setVisible(visible);
         if (visible) {
@@ -977,7 +978,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         const p = st.players.get(sid);
         if (!p) continue;
         const tx = p.x * this.scaleF;
-        const ty = meScreenY - (p.y - me.y) * this.scaleF;
+        const ty = meScreenY - (p.y - camY) * this.scaleF;
         const margin = 120;
         const visible = ty > -margin && ty < this.h + margin;
         c.setVisible(visible && !(this.phase === "grid" && !p.validated)); // en grille, seuls les validés apparaissent
@@ -1035,7 +1036,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         for (const [sid] of this.boats) {
           const p = st.players.get(sid);
           if (!p) continue;
-          const tx = p.x * this.scaleF, ty = meScreenY - (p.y - me.y) * this.scaleF;
+          const tx = p.x * this.scaleF, ty = meScreenY - (p.y - camY) * this.scaleF;
           const a = (p.angle * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
           dbgG.lineStyle(1, 0xfbbf24, 0.9);
           dbgG.beginPath();
