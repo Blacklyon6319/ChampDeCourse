@@ -1,4 +1,9 @@
 import Phaser from "phaser";
+/** Position monde d'une place de la grille de départ (16 places, 2 rangées de 8). */
+export const slotPosMonde = (slot: number) => ({
+  x: ((slot % 8) + 0.5) * (WORLD_W / 8),
+  y: Math.floor(slot / 8) * (UNIT * 4),
+});
 import type { NetRoom } from "./net.js";
 import {
   WORLD_W, UNIT, ENERGY_MAX, makeGrayLookup, terrainSpeed,
@@ -694,6 +699,8 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     private debugGfx!: Phaser.GameObjects.Graphics;
     private debugPairs!: Phaser.GameObjects.Text;
     private finishImg: Phaser.GameObjects.Image | null = null;
+    private startLineImg: Phaser.GameObjects.Image | null = null;
+    private gridGfx!: Phaser.GameObjects.Graphics; // empreintes des 16 places en course
     private reperes: Phaser.GameObjects.Image[] = [];
     private w = 0; private h = 0; private scaleF = 1;
     private hasBoatTexture = false;
@@ -710,6 +717,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     preload() {
       this.load.image("boat", DESIGN.bateau.image);
       this.load.image("arrivee", DESIGN.arrivee.image);
+      this.load.image("ligneDepart", DESIGN.depart.ligne);
       for (let i = 1; i <= 9; i++) {
         this.load.image("repere" + i, encodeURI(`repere piste_${i}.png`));
       }
@@ -722,6 +730,11 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         this.finishImg = this.add.image(0, 0, "arrivee")
           .setOrigin(0.5, 0.5).setDepth(1).setVisible(false);
       }
+      if (this.textures.exists("ligneDepart")) {
+        this.startLineImg = this.add.image(0, 0, "ligneDepart")
+          .setOrigin(0.5, 0.5).setDepth(1.5).setVisible(false);
+      }
+      this.gridGfx = this.add.graphics().setDepth(1.4);
       for (let i = 1; i <= 9; i++) {
         if (this.textures.exists("repere" + i)) {
           // un repère de CHAQUE côté de la piste
@@ -841,6 +854,26 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           im.setDisplaySize(rl, rh);
         }
       });
+
+      // ----- ligne de départ + grille (restent visibles en course, défilent avec le monde) -----
+      const sy0 = meScreenY - (DESIGN.depart.ligneY - me.y) * this.scaleF;
+      if (this.startLineImg) {
+        const visL = sy0 > -40 && sy0 < this.h + 40;
+        this.startLineImg.setVisible(visL);
+        if (visL) {
+          this.startLineImg.setPosition(this.w / 2, sy0);
+          this.startLineImg.setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
+        }
+      }
+      const gg2 = this.gridGfx;
+      gg2.clear();
+      for (let slot = 0; slot < SLOTS; slot++) {
+        const sp = slotPosMonde(slot);
+        const px = sp.x * this.scaleF, py = meScreenY - (sp.y - me.y) * this.scaleF;
+        if (py < -120 || py > this.h + 120) continue;
+        gg2.fillStyle(0x9ca3af, 0.18);
+        gg2.fillEllipse(px, py, DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF);
+      }
 
       // ----- ligne d'arrivée (DESIGN.arrivee, relu à chaque image) -----
       if (this.finishImg) {
@@ -1039,10 +1072,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
 export function mountGrid(app: HTMLElement, room: NetRoom) {
   const st = room.state as any;
   const grayAt = makeGrayLookup(st.seed); // mêmes constantes que le serveur
-  const slotPos = (slot: number) => ({
-    x: ((slot % 8) + 0.5) * (WORLD_W / 8),
-    y: Math.floor(slot / 8) * (UNIT * 4),
-  });
+  const slotPos = slotPosMonde;
 
 
   app.innerHTML = `
@@ -1086,14 +1116,14 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
       this.terrC1 = { r: c1.red, g: c1.green, b: c1.blue };
       this.terrC2 = { r: c2.red, g: c2.green, b: c2.blue };
       this.gfx = this.add.graphics();
-      this.slotGfx = this.add.graphics().setDepth(0.8);  // repli : ellipses grises
+      this.slotGfx = this.add.graphics().setDepth(1.5);  // repli ellipses + ligne de départ AU-DESSUS des empreintes
       this.ghostLayer = this.add.container(0, 0).setDepth(0.9); // empreintes
       this.boatsLayer = this.add.container(0, 0).setDepth(2);
       this.drawTerrain();
       // ligne de départ (image) + grille (image juste en-dessous), repli = damier vectoriel
       if (this.textures.exists("ligneDepart")) {
         this.add.image(this.w / 2, this.gridLayout().lineY, "ligneDepart")
-          .setOrigin(0.5, 0.5).setDepth(1)
+          .setOrigin(0.5, 0.5).setDepth(1.6)
           .setDisplaySize(DESIGN.depart.ligneLarg * this.scaleF, DESIGN.depart.ligneHaut * this.scaleF);
       } else this.drawStartLine();
       this.drawSlots();
@@ -1142,7 +1172,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
 
     /** Ligne de départ en damier, derrière la première ligne de places. */
     private drawStartLine() {
-      const g = this.gfx;
+      const g = this.slotGfx;
       const yPx = this.gridLayout().lineY - DESIGN.depart.ligneHaut * this.scaleF / 2, hh = DESIGN.depart.ligneHaut * this.scaleF, step = 40 * this.scaleF;
       for (let x = 0, i = 0; x < this.w; x += step, i++) {
         g.fillStyle(i % 2 === 0 ? 0xffffff : 0x1c1917, 1);
