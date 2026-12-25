@@ -138,7 +138,7 @@ export function slotPosMonde(slot: number): { x: number; y: number } {
   const col = slot % 8, row = Math.floor(slot / 8);
   return {
     x: BORDER_WORLD + (col + 0.5) * ((WORLD_W - 2 * BORDER_WORLD) / 8),
-    y: row * (UNIT * 4),
+    y: row * (UNIT * 2) +100,
   };
 }
 export const GRAY_MIN = 64;        // niveau de gris plancher

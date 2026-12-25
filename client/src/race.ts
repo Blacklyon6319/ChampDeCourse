@@ -204,6 +204,30 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
   const raceDiv = document.getElementById("race")!;
   const canvasHost = document.getElementById("race-canvas")!;
 
+  // ---------- clic sur les places de la grille (listener DOM direct sur le canvas) ----------
+  canvasHost.addEventListener("pointerdown", (ev: PointerEvent) => {
+    const phase = (room.state as any).phase;
+    const hint = document.getElementById("grid-hint");
+    if (phase !== "grid") return;
+    const rect = canvasHost.getBoundingClientRect();
+    const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    const scene0 = (game.scene.scenes[0] as any);
+    const sf = scene0.scaleF, vs = scene0.viewShift || 0;
+    const meP = (room.state as any).players.get(room.sessionId);
+    const wy = (scene0.h - vs - py) / sf + (meP ? meP.y : 0);
+    let best = -1, bd = 1e9;
+    for (let slot = 0; slot < SLOTS; slot++) {
+      const sp = slotPosMonde(slot);
+      const d = Math.hypot(sp.x - px / sf, sp.y - wy);
+      if (d < bd) { bd = d; best = slot; }
+    }
+    if (hint) hint.textContent = `[clic] slot=${best} d=${bd.toFixed(0)} phase=${phase}`;
+    if (best >= 0 && bd < 130) {
+      const players: any[] = Array.from((room.state as any).players.values());
+      if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
+    }
+  });
+
   // ---------- entrées (envoyées au serveur, qui est autoritaire) ----------
   const input = { port: false, star: false, brake: false, boost: 0 };
   let lastSent = "";
@@ -626,6 +650,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
   const rebuildNoise = () => { grayAt = makeGrayLookup(st.seed, perlin ?? DEFAULT_NOISE); };
   addSection("Perlin (bruit du terrain)", [
     { label: "octaves", get: () => DESIGN.perlin.octaves, set: v => { DESIGN.perlin.octaves = Math.max(1, Math.round(v)); rebuildNoise(); } },
+    { label: "ligne départ Y (monde)", get: () => DESIGN.depart.ligneY, set: v => { DESIGN.depart.ligneY = v; }, step: 5 },
     { label: "fréquence", get: () => DESIGN.perlin.frequency, set: v => { DESIGN.perlin.frequency = v; rebuildNoise(); }, step: 0.05 },
     { label: "lacunarité", get: () => DESIGN.perlin.lacunarity, set: v => { DESIGN.perlin.lacunarity = v; rebuildNoise(); }, step: 0.1 },
     { label: "persistance", get: () => DESIGN.perlin.persistence, set: v => { DESIGN.perlin.persistence = v; rebuildNoise(); }, step: 0.1 },
