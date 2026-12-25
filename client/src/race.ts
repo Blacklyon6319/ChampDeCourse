@@ -1103,7 +1103,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     }
 
     private sx(wx: number) { return wx * this.scaleF; }
-    // Ancrage identique à la course : monde y=0 à la même position écran que meScreenY en course
+    // Ancrage grille : monde y=0 en bas de l�cran ; la course le remonte à meScreenY (décalage caméra)
     private anchorY() { return this.h; } // en grille, monde y=0 est tout en bas ; à la course il passe à meScreenY (décalage caméra)
     private sy(wy: number) { return this.anchorY() - wy * this.scaleF; }
 
