@@ -1,15 +1,10 @@
 import Phaser from "phaser";
-/** Position monde d'une place de la grille de départ (16 places, 2 rangées de 8). */
-export const slotPosMonde = (slot: number) => ({
-  x: ((slot % 8) + 0.5) * (WORLD_W / 8),
-  y: Math.floor(slot / 8) * (UNIT * 4),
-});
 import type { NetRoom } from "./net.js";
 import {
   WORLD_W, UNIT, ENERGY_MAX, makeGrayLookup, terrainSpeed,
   brakeSpeed, boostedSpeed, RUDDER_MAX, RUDDER_SPEED,
   RUDDER_TURN_GAIN, BOAT_MAX_ANGLE, CONSUME_MAX, BOOST_POWER_MAX, clampBoatX,
-  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, boatHalfExtentX, boatHalfExtentY, boatsOverlap, wakeGain, GAIN_MAX, borderLimit, COLLIDER_SCALED, type NoiseParams,
+  GRAY_MIN, GRAY_MAX, SPEED_SAMPLE_DY, DEFAULT_NOISE, SLOTS, BORDER_WORLD, slotPosMonde, boatHalfExtentX, boatHalfExtentY, boatsOverlap, wakeGain, GAIN_MAX, borderLimit, COLLIDER_SCALED, type NoiseParams,
 } from "../../shared/rules.js";
 
 // =====================================================================

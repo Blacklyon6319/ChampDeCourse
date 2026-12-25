@@ -132,6 +132,15 @@ export const BOAT_MAX_ANGLE = 50;  // cap du bateau limité à ±50°
 export const V_MAX_ASPI = 60;      // Vmax du facteur vitesse d'aspiration (px/s)
 export const MAX_PLAYERS = 8;
 export const SLOTS = 16;           // grille de départ : 2 lignes de 8 places
+
+/** Position monde d'une place de la grille (8 colonnes entre les bordures, 2 rangées). */
+export function slotPosMonde(slot: number): { x: number; y: number } {
+  const col = slot % 8, row = Math.floor(slot / 8);
+  return {
+    x: BORDER_WORLD + (col + 0.5) * ((WORLD_W - 2 * BORDER_WORLD) / 8),
+    y: row * (UNIT * 4),
+  };
+}
 export const GRAY_MIN = 64;        // niveau de gris plancher
 export const GRAY_MAX = 192;       // niveau de gris plafond (ratio de vitesse max 3)
 // --- paramètres du bruit de Perlin (fBm) — valeurs arrêtées (synchro DESIGN.perlin) ---

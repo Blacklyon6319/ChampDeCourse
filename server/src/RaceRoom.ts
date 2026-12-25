@@ -54,7 +54,7 @@ export class RaceRoom extends Room<RaceState> {
       p.validated = false; // changer de place annule la validation
       // position de départ : 8 colonnes, 2 lignes
       const col = slot % 8, row = Math.floor(slot / 8);
-      p.x = (col + 0.5) * (WORLD_W / 8);
+      p.x = BORDER_WORLD + (col + 0.5) * ((WORLD_W - 2 * BORDER_WORLD) / 8);
       p.y = row * (UNIT * 4); // ligne 2 derrière la ligne 1
     });
 
