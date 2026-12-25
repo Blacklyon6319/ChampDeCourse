@@ -1043,7 +1043,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     x: ((slot % 8) + 0.5) * (WORLD_W / 8),
     y: Math.floor(slot / 8) * (UNIT * 4),
   });
-  const Y_BOT = 300; // la grille de départ est affichée LE PLUS BAS POSSIBLE (monde)
+
 
   app.innerHTML = `
     <div id="race">
@@ -1103,17 +1103,17 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
     }
 
     private sx(wx: number) { return wx * this.scaleF; }
-    private sy(wy: number) { return (wy - Y_BOT) * this.scaleF + this.h; } // grille en BAS de l'écran
+    // Ancrage identique à la course : monde y=0 à la même position écran que meScreenY en course
+    private anchorY() { return this.h - (DESIGN.cockpit.hauteur + DESIGN.cockpit.margeBateau) * designScale(); }
+    private sy(wy: number) { return this.anchorY() - wy * this.scaleF; }
 
     private drawTerrain() {
       const cell = Math.max(2, Math.round(DESIGN.terrain.cellule * designScale()));
       const g = this.gfx;
-      const yTop = Y_BOT - this.h / this.scaleF;
+      const aY = this.anchorY();
       const cols = Math.ceil(this.w / cell);
-      for (let r = 0; ; r++) {
-        const yPx = r * cell;
-        const wy = yTop + (yPx + cell / 2) / this.scaleF;
-        if (wy > Y_BOT) break;
+      for (let yPx = 0; yPx < this.h + cell; yPx += cell) {
+        const wy = (aY - (yPx + cell / 2)) / this.scaleF;
         for (let c = 0; c <= cols; c++) {
           const wx = (c * cell + cell / 2) / this.scaleF;
           const v = grayAt(wx, wy);
