@@ -838,10 +838,14 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       for (const p of players) {
         if (!this.boats.has(p.sessionId)) {
           let visual: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image;
-          if (this.hasBoatTexture) {
-            visual = this.add.image(0, 0, "boat").setOrigin(0.5).setDepth(2);
-            (visual as Phaser.GameObjects.Image)
-              .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
+        if (this.hasBoatTexture) {
+          const owner = players.find((p: any) => p.slot === slot);
+          const mine = owner?.sessionId === room.sessionId;
+          this.ghostLayer.add(this.add.image(px, py, "boat")
+            .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
+            .setAlpha(mine ? 0.45 : owner ? 0.25 : 0.18)
+            .setTint(mine ? 0x4ade80 : owner ? 0xfbbf24 : 0x9ca3af));
+        } else {
               .setTint(Phaser.Display.Color.HexStringToColor(
                 playerColors[p.colorIndex % 8]).color);
           } else {
@@ -940,6 +944,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       // ----- empreintes de la grille de départ (fantômes bateau, comme en phase grille) -----
       const gg2 = this.gridGfx;
       gg2.clear();
+      const players: any[] = Array.from((room.state as any).players.values());
       this.ghostLayer.removeAll(true);
       for (let slot = 0; slot < SLOTS; slot++) {
         const sp = slotPosMonde(slot);
