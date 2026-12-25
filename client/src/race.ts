@@ -105,7 +105,7 @@ const DESIGN = {
   },
   depart: {
     ligne: "ligne_depart.png",       // image de la ligne de départ (grille = rectangles vectoriels)
-    ligneY: 313,                     // position monde (centre Y) de la ligne : devant la grille (rangée y=200 + demi-bateau + marge)
+    ligneY: 400,                     // position monde (centre Y) de la ligne de départ (réglable aussi dans le panneau D)
     ligneLarg: 800, ligneHaut: 14,    // taille monde affichée de la ligne
   },
   terrain: {
@@ -221,7 +221,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       const d = Math.hypot(sp.x - px / sf, sp.y - wy);
       if (d < bd) { bd = d; best = slot; }
     }
-    if (hint) hint.textContent = `[clic] slot=${best} d=${bd.toFixed(0)} phase=${phase}`;
+    if (hint) hint.textContent = `[clic] px=${px.toFixed(0)},${py.toFixed(0)} monde=${(px / sf).toFixed(0)},${wy.toFixed(0)} → slot=${best} d=${bd.toFixed(0)}`;
     if (best >= 0 && bd < 130) {
       const players: any[] = Array.from((room.state as any).players.values());
       if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
