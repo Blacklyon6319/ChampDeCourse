@@ -140,11 +140,11 @@ input[type="range"] { width: 100%; accent-color: var(--orange); }
 /* ---------- grille de départ (scène Phaser) : panneau EN HAUT, semi-transparent,
    pour laisser voir le terrain ; la grille + ligne de départ sont en bas ---------- */
 .grid-overlay {
-  .grid-overlay .panel { pointer-events: auto; }
   position: absolute; left: 0; right: 0; top: 0; z-index: 5;
   display: flex; justify-content: center; pointer-events: none;
   padding-top: calc(8px + env(safe-area-inset-top));
 }
+.grid-overlay .panel { pointer-events: auto; }
 .countdown {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   font-size: 110px; font-weight: 900; color: var(--orange-light); z-index: 6;
