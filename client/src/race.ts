@@ -202,10 +202,16 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       </div>
     </div>`;
   const raceDiv = document.getElementById("race")!;
+  // bandeau debug toujours visible (phase + dernier clic)
+  const dbg = document.createElement("div");
+  dbg.id = "debug-badge";
+  dbg.style.cssText = "position:fixed;left:4px;top:4px;z-index:999;background:rgba(0,0,0,.7);color:#4ade80;font:10px monospace;padding:2px 6px;border-radius:4px;pointer-events:none";
+  dbg.textContent = "…";
+  document.body.appendChild(dbg);
   const canvasHost = document.getElementById("race-canvas")!;
   window.addEventListener("error", (e) => {
     const h = document.getElementById("grid-hint");
-    if (h) h.textContent = "[ERREUR] " + e.message; document.title = "[ERR] " + e.message;
+    if (h) h.textContent = "[ERREUR] " + e.message; document.title = "[ERR] " + e.message; const b3 = document.getElementById("debug-badge"); if (b3) b3.textContent = "ERR " + e.message;
   });
 
   // ---------- clic sur les places de la grille (listener DOM direct sur le canvas) ----------
@@ -225,7 +231,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
       const d = Math.hypot(sp.x - px / sf, sp.y - wy);
       if (d < bd) { bd = d; best = slot; }
     }
-    document.title = `[clic] slot=${best}`; if (hint) hint.textContent = `[clic] px=${px.toFixed(0)},${py.toFixed(0)} monde=${(px / sf).toFixed(0)},${wy.toFixed(0)} → slot=${best} d=${bd.toFixed(0)}`;
+    document.title = `[clic] slot=${best}`; const b2 = document.getElementById("debug-badge"); if (b2) b2.textContent = `clic slot=${best} d=${bd.toFixed(0)}`; if (hint) hint.textContent = `[clic] px=${px.toFixed(0)},${py.toFixed(0)} monde=${(px / sf).toFixed(0)},${wy.toFixed(0)} → slot=${best} d=${bd.toFixed(0)}`;
     if (best >= 0 && bd < 130) {
       const players: any[] = Array.from((room.state as any).players.values());
       if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
@@ -1145,7 +1151,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
 
   const applyPhase = () => {
     const phase = (room.state as any).phase;
-    document.title = "[phase=" + phase + "]";
+    document.title = "[phase=" + phase + "]"; const b = document.getElementById("debug-badge"); if (b) b.textContent = "phase=" + phase;
     scene.phase = phase;
     overlay.style.display = phase === "grid" ? "block" : "none";
     cockpitEl.style.display = phase === "grid" ? "none" : "block";
