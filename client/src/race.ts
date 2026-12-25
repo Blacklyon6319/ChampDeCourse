@@ -203,6 +203,10 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
     </div>`;
   const raceDiv = document.getElementById("race")!;
   const canvasHost = document.getElementById("race-canvas")!;
+  window.addEventListener("error", (e) => {
+    const h = document.getElementById("grid-hint");
+    if (h) h.textContent = "[ERREUR] " + e.message;
+  });
 
   // ---------- clic sur les places de la grille (listener DOM direct sur le canvas) ----------
   canvasHost.addEventListener("pointerdown", (ev: PointerEvent) => {
