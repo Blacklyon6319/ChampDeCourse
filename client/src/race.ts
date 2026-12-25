@@ -1142,7 +1142,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
 
 
   // ---------- gestion des phases : UNE scène, transition = caméra (viewShift) + cockpit ----------
-  const scene = game.scene.scenes[0] as any;
+  const getScene = (): any => game.scene.scenes[0];
   const overlay = document.getElementById("grid-overlay") as HTMLElement;
   const cockpitEl = document.getElementById("cockpit") as HTMLElement;
   const hudTop = document.querySelector(".hud-top") as HTMLElement;
@@ -1150,24 +1150,26 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
   document.getElementById("btn-launch")!.addEventListener("click", () => room.send("startRace"));
 
   const applyPhase = () => {
+    const sc = getScene();
+    if (!sc) { game.events.once(Phaser.Core.Events.READY, applyPhase); return; }
     const phase = (room.state as any).phase;
     document.title = "[phase=" + phase + "]"; const b = document.getElementById("debug-badge"); if (b) b.textContent = "phase=" + phase;
-    scene.phase = phase;
+    sc.phase = phase;
     overlay.style.display = phase === "grid" ? "block" : "none";
     cockpitEl.style.display = phase === "grid" ? "none" : "block";
     cockpitEl.style.opacity = phase === "grid" ? "0" : "1";
     hudTop.style.display = phase === "grid" ? "none" : "flex";
     if (phase === "grid") {
-      scene.viewShift = 0;
-    } else if (phase === "countdown" && !scene.transitionStarted) {
-      scene.transitionStarted = true;
-      const target = scene.h - scene.meScreenY();
-      scene.tweens.add({
-        targets: { v: scene.viewShift }, v: target, duration: 900, ease: "Cubic.easeInOut",
-        onUpdate: (tw: any) => { scene.viewShift = tw.targets[0].v; },
+      sc.viewShift = 0;
+    } else if (phase === "countdown" && !sc.transitionStarted) {
+      sc.transitionStarted = true;
+      const target = sc.h - sc.meScreenY();
+      sc.tweens.add({
+        targets: { v: sc.viewShift }, v: target, duration: 900, ease: "Cubic.easeInOut",
+        onUpdate: (tw: any) => { sc.viewShift = tw.targets[0].v; },
       });
     } else if (phase === "race") {
-      scene.viewShift = scene.h - scene.meScreenY();
+      sc.viewShift = sc.h - sc.meScreenY();
     }
     const players: any[] = Array.from((room.state as any).players.values());
     const meP = (room.state as any).players.get(room.sessionId);
