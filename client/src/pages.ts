@@ -181,15 +181,18 @@ export function mountHome(
 ) {
   const savedName = localStorage.getItem("cdc-name") || "";
   // URL websocket déduite automatiquement de l'URL de la page :
+  // - ?ws=wss://... dans l'URL (ex. page itch.io) → prioritaire, ex. ?ws=wss://mon-serveur.onrender.com
   // - localhost → ws://localhost:2567 (dev)
   // - dev Vite (port 5173, ex. tunnel https://xxx.trycloudflare.com) → wss://hote/ws (proxy Vite)
   // - page servie par le serveur de jeu lui-même (prod, ex. déployé ou :2567) → wss://hote (même origine)
   const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  const defaultUrl = isLocal
-    ? "ws://localhost:2567"
-    : location.port === "5173"
-      ? `wss://${location.host}/ws`
-      : `wss://${location.host}`;
+  const qWs = new URLSearchParams(location.search).get("ws");
+  const defaultUrl = qWs
+    || (isLocal
+      ? "ws://localhost:2567"
+      : location.port === "5173"
+        ? `wss://${location.host}/ws`
+        : `wss://${location.host}`);
   const savedUrl = localStorage.getItem("cdc-url") || defaultUrl;
   app.innerHTML = `
     <div class="page home">

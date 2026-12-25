@@ -28,6 +28,23 @@ le proxy `/ws` vers `ws://localhost:2567`.
 > Render free : possible « cold start » de quelques secondes au premier
 > chargement après une période d'inactivité.
 
+## Option itch.io (client statique) + serveur de jeu ailleurs
+
+itch.io ne sert que des fichiers statiques : **pas de serveur WebSocket possible
+dessus**. Par contre le client buildé (`client/dist`) s'y upload très bien, et
+le serveur Colyseus tourne sur une autre plateforme (Render, Railway, Fly…).
+
+1. Sur itch.io → New project → **HTML** → upload du contenu de `client/dist`
+   (avec [butler](https://itch.io/docs/butler/) : `butler push client/dist user/game:web`).
+2. Serveur de jeu déployé par ailleurs (voir Render ci-dessus), ex.
+   `wss://champdecourse.onrender.com`.
+3. Lien à partager aux joueurs :
+   `https://<user>.itch.io/<game>?ws=wss://champdecourse.onrender.com`
+   Le paramètre `?ws=` pré-remplit automatiquement le champ « serveur » de la
+   page d'accueil (aucun réglage manuel pour les joueurs).
+
+> HTTPS (itch.io) → `wss://` (serveur) : pas de problème de contenu mixte.
+
 ## Alternative : Railway / Fly.io (Docker)
 
 Avec le `Dockerfile` à la racine :
@@ -43,6 +60,7 @@ charge par le serveur).
 
 | Situation | URL ws déduite automatiquement |
 |---|---|
+| `?ws=...` dans l'URL de la page (ex. itch.io) | valeur du paramètre `ws` |
 | `localhost` (dev) | `ws://localhost:2567` |
 | Vite dev :5173 (ex. tunnel cloudflared) | `wss://<hote>/ws` (proxy Vite) |
 | Page servie par le serveur de jeu (prod) | `wss://<hote>` (même origine) |
