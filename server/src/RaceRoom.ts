@@ -5,6 +5,7 @@ import {
   MAX_PLAYERS, SLOTS,
   makeGrayLookup, terrainSpeed, boostedSpeed, brakeSpeed, clampBoatX, BORDER_WORLD, boatHalfExtentX, borderLimit,
   SPEED_SAMPLE_DY, boatsOverlap, wakeGain,
+  slotPosMonde,
 } from "../../shared/rules.js";
 import { RaceState, PlayerState } from "./state.js";
 
@@ -53,9 +54,9 @@ export class RaceRoom extends Room<RaceState> {
       p.slot = slot;
       p.validated = false; // changer de place annule la validation
       // position de départ : 8 colonnes, 2 lignes
-      const col = slot % 8, row = Math.floor(slot / 8);
-      p.x = BORDER_WORLD + (col + 0.5) * ((WORLD_W - 2 * BORDER_WORLD) / 8);
-      p.y = row * (UNIT * 4); // ligne 2 derrière la ligne 1
+      const sp = slotPosMonde(slot);
+      p.x = sp.x;
+      p.y = sp.y;
     });
 
     this.onMessage("validateSlot", (client) => {
