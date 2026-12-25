@@ -839,16 +839,12 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         if (!this.boats.has(p.sessionId)) {
           let visual: Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image;
         if (this.hasBoatTexture) {
-          const owner = players.find((p: any) => p.slot === slot);
-          const mine = owner?.sessionId === room.sessionId;
-          this.ghostLayer.add(this.add.image(px, py, "boat")
+          visual = this.add.image(0, 0, "boat").setOrigin(0.5).setDepth(2);
+          (visual as Phaser.GameObjects.Image)
             .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
-            .setAlpha(mine ? 0.45 : owner ? 0.25 : 0.18)
-            .setTint(mine ? 0x4ade80 : owner ? 0xfbbf24 : 0x9ca3af));
+            .setTint(Phaser.Display.Color.HexStringToColor(
+              playerColors[p.colorIndex % 8]).color);
         } else {
-              .setTint(Phaser.Display.Color.HexStringToColor(
-                playerColors[p.colorIndex % 8]).color);
-          } else {
             const g = this.add.graphics().setDepth(2);
             const color = Phaser.Display.Color.HexStringToColor(playerColors[p.colorIndex % 8]).color;
             g.fillStyle(0x1c1917, 1);
@@ -958,9 +954,12 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
         }
         if (py < -120 || py > this.h + 120) continue;
         if (this.hasBoatTexture) {
+          const owner = players.find((p: any) => p.slot === slot);
+          const mine = owner?.sessionId === room.sessionId;
           this.ghostLayer.add(this.add.image(px, py, "boat")
             .setDisplaySize(DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF)
-            .setAlpha(0.18).setTint(0x9ca3af));
+            .setAlpha(mine ? 0.45 : owner ? 0.25 : 0.18)
+            .setTint(mine ? 0x4ade80 : owner ? 0xfbbf24 : 0x9ca3af));
         } else {
           gg2.fillStyle(0x9ca3af, 0.18);
           gg2.fillEllipse(px, py, DESIGN.bateau.largeur * this.scaleF, DESIGN.bateau.hauteur * this.scaleF);
