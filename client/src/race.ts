@@ -1153,7 +1153,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
   const overlay = document.getElementById("grid-overlay") as HTMLElement;
   const cockpitEl = document.getElementById("cockpit") as HTMLElement;
   const hudTop = document.querySelector(".hud-top") as HTMLElement;
-  document.getElementById("btn-validate")!.addEventListener("click", () => { const b = document.getElementById("debug-badge"); if (b) b.textContent = "validate envoyé slot=" + ((room.state as any).players.get(room.sessionId)?.slot ?? -1); room.send("validateSlot"); });
+  document.getElementById("btn-validate")!.addEventListener("click", () => { const b = document.getElementById("debug-badge"); if (b) b.textContent = "validate envoyé slot=" + ((room.state as any).players.get(room.sessionId)?.slot ?? -1) + " disabled=" + (document.getElementById("btn-validate") as HTMLButtonElement).disabled; room.send("validateSlot"); });
   document.getElementById("btn-launch")!.addEventListener("click", () => room.send("startRace"));
 
   const applyPhase = () => {

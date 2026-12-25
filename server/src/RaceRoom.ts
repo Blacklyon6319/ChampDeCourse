@@ -61,6 +61,7 @@ export class RaceRoom extends Room<RaceState> {
     this.onMessage("validateSlot", (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || this.state.phase !== "grid" || p.slot < 0) return;
+      console.log(`[VALIDATE] ${client.sessionId} slot=${p.slot} phase=${this.state.phase}`);
       p.validated = true; // le bateau + nom deviennent visibles de tous
     });
 
