@@ -1104,7 +1104,7 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
 
     private sx(wx: number) { return wx * this.scaleF; }
     // Ancrage identique à la course : monde y=0 à la même position écran que meScreenY en course
-    private anchorY() { return this.h - (DESIGN.cockpit.hauteur + DESIGN.cockpit.margeBateau) * designScale(); }
+    private anchorY() { return this.h; } // en grille, monde y=0 est tout en bas ; à la course il passe à meScreenY (décalage caméra)
     private sy(wy: number) { return this.anchorY() - wy * this.scaleF; }
 
     // ----- éléments de grille fixés EN BAS de l'écran (px écran), le terrain garde l'ancrage course -----
