@@ -767,7 +767,7 @@ export function mountRace(app: HTMLElement, room: NetRoom, perlin?: NoiseParams)
           const d = Math.hypot(sp.x - pointer.x / this.scaleF, sp.y - wy);
           if (d < bd) { bd = d; best = slot; }
         }
-        if (best >= 0 && bd < 90) {
+        if (best >= 0 && bd < 130) {
           const players: any[] = Array.from(st2.players.values());
           if (!players.some((p) => p.slot === best)) room.send("takeSlot", best);
         }
