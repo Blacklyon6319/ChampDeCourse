@@ -1142,8 +1142,10 @@ export function mountGrid(app: HTMLElement, room: NetRoom) {
       const bw = DESIGN.bateau.largeur * this.scaleF;
       const bh = DESIGN.bateau.hauteur * this.scaleF;
       const lh = DESIGN.depart.ligneHaut * this.scaleF;
-      const lineY = this.h - 8 - lh / 2;                    // ligne de départ tout en bas
-      const rowY = (row: number) => lineY - lh / 2 - bh / 2 - 6 - row * (bh + 8); // places au-dessus
+      const NB_ROWS = 2; // SLOTS / 8
+      // places en bas de l'écran, ligne de départ DEVANT la grille (au-dessus de la rangée avant)
+      const rowY = (row: number) => this.h - 8 - bh / 2 - row * (bh + 8);
+      const lineY = rowY(NB_ROWS - 1) - bh / 2 - lh / 2 - 6;
       return { bw, bh, lineY, rowY };
     }
     private slotScreenPos(slot: number) {
